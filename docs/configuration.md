@@ -73,7 +73,7 @@ always shown, on the principle that an unrankable alert must not be silently dro
 location (Settings → System → General) unless `myLocationEntity` names a `device_tracker`,
 `person` or `zone` entity, whose `latitude`/`longitude` then take over. It applies **only to
 alerts that carry a per-incident point**: NSW RFS, and CAP Alerts entities whose `points`
-attribute names exactly one marker (the Australian state feeds publish one per incident). Area warnings (NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC,
+attribute names exactly one marker (the Australian state feeds publish one per incident). Area warnings (NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA,
 PirateWeather, MSN Weather, INMET, and CAP Alerts entities with no marker) either cover your home point or they don't, so a radius has no meaning for
 them and they are never filtered, even on a mixed card. If no reference point resolves, the filter is skipped rather than hiding everything; an entity that is missing or momentarily
 has no coordinates (a router-based tracker, a phone with GPS off) falls back to HA home

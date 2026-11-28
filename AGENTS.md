@@ -4,7 +4,7 @@ This file provides guidance to AI agents working with code in this repository.
 
 ## Project Overview
 
-A standalone custom Home Assistant Lovelace card for displaying weather alerts from multiple providers. Currently supports NWS (National Weather Service, US), BoM (Bureau of Meteorology, Australia), MeteoAlarm (EUMETNET, Europe), DWD (Deutscher Wetterdienst, Germany), MeteoSwiss (Switzerland — via the HACS [`izacus/hass-swissweather`](https://github.com/izacus/hass-swissweather) custom integration), ECCC (Environment and Climate Change Canada — via the [CAP Alerts](https://github.com/seevee/cap_alerts) integration's ECCC provider, the recommended source; the bundled HA core `environment_canada` integration through its `get_alerts` action; and the HACS [`environment_canada`](https://github.com/michaeldavie/environment_canada_hacs) fork's attributes, kept for existing users), NSW RFS (NSW Rural Fire Service bushfire incidents — via the built-in [`nsw_rural_fire_service_feed`](https://www.home-assistant.io/integrations/nsw_rural_fire_service_feed/) geo_location integration), INMET (Brazil — via the HACS [`sigrist/inmet`](https://github.com/sigrist/inmet) geo_location integration), PirateWeather, MSN Weather (via the HACS [`42bios/ha-msn-weather`](https://github.com/42bios/ha-msn-weather) integration), and the [CAP Alerts](https://github.com/seevee/cap_alerts) integration (one entity per active alert, multi-region). Built with LitElement/Lit 3, bundled with Rolldown, and packaged for HACS distribution.
+A standalone custom Home Assistant Lovelace card for displaying weather alerts from multiple providers. Currently supports NWS (National Weather Service, US), BoM (Bureau of Meteorology, Australia), MeteoAlarm (EUMETNET, Europe), DWD (Deutscher Wetterdienst, Germany), NINA (German civil protection — via the built-in [`nina`](https://www.home-assistant.io/integrations/nina/) integration), MeteoSwiss (Switzerland — via the HACS [`izacus/hass-swissweather`](https://github.com/izacus/hass-swissweather) custom integration), ECCC (Environment and Climate Change Canada — via the [CAP Alerts](https://github.com/seevee/cap_alerts) integration's ECCC provider, the recommended source; the bundled HA core `environment_canada` integration through its `get_alerts` action; and the HACS [`environment_canada`](https://github.com/michaeldavie/environment_canada_hacs) fork's attributes, kept for existing users), NSW RFS (NSW Rural Fire Service bushfire incidents — via the built-in [`nsw_rural_fire_service_feed`](https://www.home-assistant.io/integrations/nsw_rural_fire_service_feed/) geo_location integration), INMET (Brazil — via the HACS [`sigrist/inmet`](https://github.com/sigrist/inmet) geo_location integration), PirateWeather, MSN Weather (via the HACS [`42bios/ha-msn-weather`](https://github.com/42bios/ha-msn-weather) integration), and the [CAP Alerts](https://github.com/seevee/cap_alerts) integration (one entity per active alert, multi-region). Built with LitElement/Lit 3, bundled with Rolldown, and packaged for HACS distribution.
 
 ## Build Commands
 
@@ -53,7 +53,7 @@ PR pass.
 ## Key Patterns
 
 - The card uses an **adapter pattern** to support multiple alert providers. Each adapter converts raw entity attributes into a normalized `WeatherAlert[]` array.
-- Provider can be set explicitly via `config.provider` (`'nws'` | `'bom'` | `'meteoalarm'` | `'pirateweather'` | `'dwd'` | `'meteoswiss'` | `'cap'` | `'eccc'` | `'nsw_rfs'` | `'inmet'` | `'msn'`) or auto-detected from entity attributes. An entity carrying CAP Alerts' `incident_platform_version` marker always routes to `cap`, whatever `provider` says: no other adapter reads that shape, and forcing one showed a false all-clear.
+- Provider can be set explicitly via `config.provider` (`'nws'` | `'bom'` | `'meteoalarm'` | `'pirateweather'` | `'dwd'` | `'nina'` | `'meteoswiss'` | `'cap'` | `'eccc'` | `'nsw_rfs'` | `'inmet'` | `'msn'`) or auto-detected from entity attributes. An entity carrying CAP Alerts' `incident_platform_version` marker always routes to `cap`, whatever `provider` says: no other adapter reads that shape, and forcing one showed a false all-clear.
 - **NWS adapter**: reads `attributes.Alerts` array (NWS Alerts integration v6.1+). Zones extracted from `AffectedZones` URLs and `Geocode.UGC`.
 - **BoM adapter**: reads `attributes.warnings` array (bureau_of_meteorology or ha_bom_australia integration). Filters cancelled warnings. Maps severity from `type` string + `warning_group_type`. Uses `issue_time` as onset (BoM issues when threat is imminent). Maps `area_id` to `zones` for zone-based filtering.
 - **MeteoAlarm adapter**: reads flat attributes from a `binary_sensor` entity (MeteoAlarm integration). Maps `awareness_level` (semicolon-delimited "level; color; label") to severity. Falls back to CAP `severity` attribute. Returns a single alert per entity (upstream library limitation). CAP fields (`certainty`, `urgency`, `description`, `instruction`) are passed through directly.
@@ -92,18 +92,23 @@ interface WeatherAlertsCardConfig {
   myLocationEntity?: string;   // device_tracker / person / zone whose lat/lon replace hass.config as the reference point (filter origin, distance row, my-location marker); unresolvable → falls back to home
   sortOrder?: 'default' | 'onset' | 'severity' | 'distance';
   animations?: boolean;        // undefined: respects prefers-reduced-motion; true/false: force
+  progressStyle?: ProgressStyleConfig;   // per-phase bar decoration ({ preparation, active, ongoing }: 'solid' | 'striped' | 'shimmer' | 'pulse'); omitted keys keep the defaults (striped, shimmer, pulse)
+  iconBorderStyle?: IconBorderStyleConfig; // per-phase icon-ring border, same three keys; omitted keys keep the defaults (dashed, solid, solid)
+  tap_action?: ActionConfig;   // standard HA action fired when an alert row is tapped; when set it replaces the inline expand toggle. Absent: inline expand (timeline: the detail pop-up)
   layout?: 'default' | 'compact' | 'timeline';  // 'timeline': every alert as a bar on one shared axis, one lane each; a row tap opens the detail pop-up unless tap_action is set. progressFill/progressStyle do not apply, dismissal is button-only
   timelineHorizon?: 'auto' | '6h' | '12h' | '24h' | '72h'; // layout: timeline only — axis span ahead of now ('auto' fits the alerts, floored 6 h, capped 7 d); a one-eighth lead is shown before now
+  progressFill?: 'track' | 'background'; // undefined/'track': thin progress bar (bottom mini-bar in compact); 'background': whole-row low-opacity wash growing with progress, thin track hidden
   fontSize?: 'small' | 'default' | 'large' | 'x-large';
   colorTheme?: 'severity' | 'nws' | 'meteoalarm' | 'eccc';  // the ladder every alert is painted from; 'nws' keys off event name (severity tier when unmatched), 'meteoalarm'/'eccc' key off tier
   providerColors?: boolean;    // undefined/false: ladder only; true: an alert carrying its issuer's published color (WeatherAlert.colorHint, a hex the adapter resolved) is painted in it. Defaults on under colorTheme: 'eccc'
   enhanceContrast?: 'off' | 'subtle' | 'strict';  // undefined/'subtle': per-event/per-theme WCAG boost, two tiers — text (icon/label, fails ~2:1) and progress-bar fill (stricter ~1.3:1); 'strict' tightens both tiers (text ~3:1, progress ~2:1) toward WCAG AA; 'off': raw theme hex. Applies to nws + meteoalarm themes.
-  provider?: AlertProvider;    // 'nws' | 'bom' | 'meteoalarm' | 'pirateweather' | 'dwd' | 'meteoswiss' | 'eccc' | 'nsw_rfs' | 'inmet' | 'msn' | 'cap' — undefined: auto-detect
+  provider?: AlertProvider;    // 'nws' | 'bom' | 'meteoalarm' | 'pirateweather' | 'dwd' | 'nina' | 'meteoswiss' | 'eccc' | 'nsw_rfs' | 'inmet' | 'msn' | 'cap' — undefined: auto-detect
   deduplicate?: boolean;       // undefined/true: dedup on; false: off
   deduplicateHeadlines?: boolean; // undefined/true: filter redundant headlines; false: show all
   reformatText?: boolean;      // undefined/true: strip hard line wraps from alert text; false: preserve raw
   hideExpired?: boolean;       // undefined/true: hide expired alerts; false: show them (dimmed)
   hideNoAlerts?: boolean;      // undefined/false: show "No active alerts" banner; true: hide it
+  unavailableBehavior?: 'message' | 'compact' | 'hide'; // how a dark source (unavailable/unknown with no parseable alerts) is signalled. With alerts on screen: undefined/'message' names it in a strip above them, 'compact' floats a corner dot. With none, both become a qualified "No active alerts". 'hide': no signal. Any signal keeps the card visible under hideNoAlerts
   showDetails?: boolean;       // undefined/true: show expandable detail panel; false: hide entirely
   expandDetails?: boolean;     // undefined/false: details collapsed behind toggle; true: details always visible, toggle removed
   showProvider?: boolean;      // undefined/false: hide provider label; true: show above title
@@ -112,6 +117,8 @@ interface WeatherAlertsCardConfig {
   showInstructions?: boolean;  // undefined/true: show instructions block in details; false: hide
   showGeometry?: boolean;      // undefined/false: no mini-map; true: polygon (cap_alerts, every ring merged into one outline) → bbox frame (cap_alerts, INMET) → marker at `point` (NSW RFS, cap_alerts point feeds) → nothing
   geometryStyle?: 'shape' | 'map'; // undefined/'shape': offline outline/marker; 'map': raster tiles behind it (HA map_tiles proxy by default)
+  geometryTileUrl?: string;    // geometryStyle: 'map' only — slippy-map template ({z}/{x}/{y}, optional {s}) replacing HA's map_tiles proxy; rendered as-is, no dark-theme inversion
+  geometryTileAttribution?: string; // geometryStyle: 'map' only — credit shown over the map; defaults to '© OpenStreetMap contributors' ('© OpenStreetMap' with a custom URL)
   showMyLocation?: boolean;    // undefined/false: off; true: neutral ring at the reference point on the mini-map (opt-in: it draws the user's location)
   showSourceLink?: boolean;    // undefined/true: show "Open Source" link; false: hide (kiosk mode)
   timezone?: 'server' | 'browser'; // undefined/'server': HA server tz; 'browser': client tz
