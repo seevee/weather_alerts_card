@@ -60,8 +60,12 @@ tilde (`~Moderate`). Phase badges (New, Updated, Renewed) come from the feed's l
 field. `issue_time` is used as the onset, since BoM issues warnings when the threat is
 already imminent.
 
-`area_id` maps to `zones` for filtering, but only the `safepay/ha_bom_australia` fork
-emits it.
+`area_id` maps to `zones` for filtering. Both tested integrations pass it through from
+BoM's warnings list.
+
+The warnings list carries no warning text, only titles, times and the lifecycle phase.
+The detail panel therefore has no description or instructions for BoM, and the source
+link opens the full warning on bom.gov.au.
 
 ### MeteoAlarm (Europe)
 
@@ -429,7 +433,7 @@ not set it for that source.
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
 | NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
-| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group; always tilde | Absent | S, X. Z with the safepay fork's `area_id` |
+| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group; always tilde | Absent | S, X. Z (`area_id`) |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
 | NINA, built-in | card adapter (`nina`), from an action on HA 2026.11+: `nina.get_details`, card 3.10 and later | none | NINA publishes no geometry | no | Raw CAP `severity`, never marked (the integration substitutes `Unknown`) | Absent | S. X where the warning carries an expiry |

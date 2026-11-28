@@ -60,8 +60,8 @@ checkbox, which appears only when a matching integration is installed.
 
 ::: warning `zones` hides everything on providers that carry no zone codes
 Zone lists are populated by CAP Alerts (UGC, SAME, EMMA_ID, NUTS and any other geocode
-scheme) and BoM (`area_id`, e.g. `NSW_FL049` — fork-dependent; the `safepay/ha_bom_australia`
-fork emits it). **Alerts with no matching zone are hidden**, so setting `zones` on a
+scheme) and BoM (`area_id`, e.g. `NSW_FL049`). **Alerts with no matching zone are
+hidden**, so setting `zones` on a
 provider that carries none hides every alert. The recommended NWS integration does not
 emit zone codes.
 :::
