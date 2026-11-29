@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.12.1 (2026-11-29)
+
+### Fixed
+- Translate four remaining Brazilian Portuguese labels (#449)
+
+### Documentation
+- Area_id comes from both integrations, warnings carry no text (#447)
+- Catch provider lists and the agent schema up with the code (#448)
+
 ## 3.12.0 (2026-11-27)
 
 ### Added
