@@ -15,6 +15,7 @@ export const ptBR: TranslationMap = {
   'card.dismissed_toast': 'Dispensado: {event}',
   'card.dismissed_toast_undo': 'Desfazer',
   'card.close': 'Fechar',
+  'card.editor_missing': 'O editor visual não carregou. Copie {file} para a mesma pasta do arquivo do card ou edite este card em YAML.',
 
   // Detail labels
   'detail.issued': 'Emitido',
@@ -85,6 +86,7 @@ export const ptBR: TranslationMap = {
   'editor.provider_eccc': 'ECCC (Canadá)',
   'editor.provider_nsw_rfs': 'NSW RFS (Austrália)',
   'editor.provider_inmet': 'INMET (Brasil)',
+  'editor.provider_msn': 'MSN Weather (Microsoft)',
   'editor.provider_cap': 'Alertas CAP (multi-região)',
   'editor.devices': 'Dispositivos de alerta (opcional)',
   'editor.devices_helper': 'Inclui automaticamente todos os sensores de alerta ativos nos dispositivos selecionados (CAP Alerts, NINA). Adicione mais dispositivos para combinar locais ou provedores.',
@@ -109,6 +111,8 @@ export const ptBR: TranslationMap = {
   'editor.tz_server': 'Servidor (Home Assistant)',
   'editor.tz_browser': 'Navegador (dispositivo local)',
   'editor.min_severity': 'Severidade mínima',
+  'editor.hide_test_alerts': 'Ocultar alertas de teste',
+  'editor.hide_test_alerts_helper': 'Oculta apenas alertas marcados explicitamente como testes. Compatível com as integrações NWS Alerts e CAP Alerts.',
   'editor.severity_all': 'Todas as severidades',
   'editor.severity_minor': 'Menor ou superior',
   'editor.severity_moderate': 'Moderado ou superior',
