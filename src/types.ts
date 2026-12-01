@@ -321,6 +321,13 @@ export interface BomWarning {
   issue_time: string;       // ISO 8601 timestamp
   expiry_time: string;      // ISO 8601 timestamp
   phase: string;            // "new", "update", "renewal", "downgrade", "upgrade", "final", "cancelled"
+  // Text fields neither tested integration sends (BoM's warnings list has
+  // none), read when a sensor carries them, e.g. one parsed from BoM's
+  // product XML (#446).
+  area_name?: string;       // the area_id's display name, e.g. "Metropolitan"
+  description?: string;
+  advice?: string;          // BoM's safety advice, the instruction slot
+  instructions?: string;    // fallback for `advice`
 }
 
 // Raw ECCC alert shape published by the HACS environment_canada custom
