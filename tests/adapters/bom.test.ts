@@ -183,6 +183,32 @@ describe('BomAdapter', () => {
       expect(alerts[0].zones).toEqual([]);
     });
 
+    it('passes description and advice through when the sensor sends them (#446)', () => {
+      const a = adapter.parseAlerts(makeBomAttributes([{
+        description: 'parts of the Metropolitan area.',
+        advice: 'Move or stay indoors.',
+        instructions: 'Ignored while advice is present.',
+      }]))[0];
+      expect(a.description).toBe('parts of the Metropolitan area.');
+      expect(a.instruction).toBe('Move or stay indoors.');
+    });
+
+    it('falls back to instructions when advice is absent', () => {
+      const a = adapter.parseAlerts(makeBomAttributes([{ instructions: 'Close doors and windows.' }]))[0];
+      expect(a.instruction).toBe('Close doors and windows.');
+    });
+
+    it('leaves the text empty when the sensor sends none', () => {
+      const a = adapter.parseAlerts(makeBomAttributes([{}]))[0];
+      expect(a.description).toBe('');
+      expect(a.instruction).toBe('');
+    });
+
+    it('uses area_name for the area, else the state', () => {
+      expect(adapter.parseAlerts(makeBomAttributes([{ area_name: 'Metropolitan' }]))[0].areaDesc).toBe('Metropolitan');
+      expect(adapter.parseAlerts(makeBomAttributes([{}]))[0].areaDesc).toBe('NSW');
+    });
+
     it('uses title fallback chain', () => {
       const attrs = makeBomAttributes([{ title: '', short_title: 'Short', type: 'flood_watch' }]);
       const alerts = adapter.parseAlerts(attrs);

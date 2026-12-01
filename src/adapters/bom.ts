@@ -57,6 +57,10 @@ function bomWarning(v: unknown): BomWarning | null {
   return {
     id,
     ...(areaId ? { area_id: areaId } : {}),
+    area_name: s('area_name'),
+    description: s('description'),
+    advice: s('advice'),
+    instructions: s('instructions'),
     type: s('type'),
     title: s('title'),
     short_title: s('short_title'),
@@ -128,11 +132,13 @@ export class BomAdapter implements AlertAdapter {
       sentTs: issueTs,
       onsetTs: issueTs, // BoM issues when threat is imminent; no separate onset
       endsTs: expiryTs,
-      description: '',
-      instruction: '',
+      // Passed through as sent. No fallback to area_summary or phenomena:
+      // a sensor that sends no description does not get one made up.
+      description: w.description || '',
+      instruction: w.advice || w.instructions || '',
       url: bomUrl(w),
       headline: w.short_title || title,
-      areaDesc: w.state || '',
+      areaDesc: w.area_name || w.state || '',
       zones: w.area_id ? [w.area_id.toUpperCase()] : [],
       eventCode: '',
       provider: 'bom',

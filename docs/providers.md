@@ -63,9 +63,12 @@ already imminent.
 `area_id` maps to `zones` for filtering. Both tested integrations pass it through from
 BoM's warnings list.
 
-The warnings list carries no warning text, only titles, times and the lifecycle phase.
-The detail panel therefore has no description or instructions for BoM, and the source
-link opens the full warning on bom.gov.au.
+The warnings list carries no warning text, only titles, times and the lifecycle phase,
+so with either tested integration the detail panel has no description or instructions
+and the source link opens the full warning on bom.gov.au. A sensor that does carry text
+on each warning gets it shown: `description` as sent, `advice` as the instructions
+(`instructions` when `advice` is absent), and `area_name` as the area in place of the
+state. Nothing is filled in when those fields are missing.
 
 ### MeteoAlarm (Europe)
 
