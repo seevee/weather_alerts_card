@@ -47,12 +47,6 @@ From NWS Alerts 6.9 each alert also shows a phase badge (New, Continued, Extende
 Expanded, Corrected, Expiring), read from the alert's VTEC action. Products without
 VTEC, such as air quality alerts, show none.
 
-From NWS Alerts 6.9.1 a zone or GPS sensor stays available through an NWS API outage. It
-keeps its last alerts and drops each one as it ends, so the card's
-[broken-source signal](/configuration#broken-sources) does not fire for it. A tracker-mode sensor still
-goes unavailable when a poll fails. The integration's own API Status binary sensor is the place
-to watch for an outage.
-
 NWS descriptions arrive hard-wrapped at 69 characters, a teletype legacy. `reformatText`
 (on by default) strips those breaks while preserving real paragraphs.
 
