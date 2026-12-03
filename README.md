@@ -21,7 +21,7 @@ is the same material with more room to breathe, plus per-provider setup detail.
 - **Alert headlines** — contextual subtitle from provider data, with optional redundancy filtering
 - **Expandable details** — sanitized description, instructions, and source link
 - **Affected-area mini-map** — optional inline outline of a CAP alert's polygon, bounding-box frame for INMET alerts, or a marker at a point incident's location (NSW RFS and CAP Alerts point feeds), with an opt-in raster-tile basemap and an opt-in you-are-here dot (`showGeometry`, `showMyLocation`)
-- **BoM phase badges** — New, Updated, Renewed lifecycle indicators
+- **Phase badges** — lifecycle indicators where the feed carries one: New, Continued, Extended on NWS (NWS Alerts 6.9+), New, Updated, Renewed on BoM
 - **Compact layout** — collapsed single-row alerts with progress bars that expand on tap
 - **Timeline layout** — every alert as a bar on one shared time axis, so overlapping and back-to-back alerts read at a glance; a tap opens the detail pop-up
 - **Zone filtering** — show only alerts for specific zone codes (CAP Alerts geocodes, BoM `area_id`); see the `zones` note for provider support
