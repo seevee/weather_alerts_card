@@ -43,6 +43,10 @@ does **not** emit zone codes, so `zones` does not apply to it — use `eventCode
 filter instead. Zone codes must be comma-delimited with **no spaces** when configuring
 the integration itself (`COC059,COZ039`); spaces make it silently return nothing.
 
+From NWS Alerts 6.9 each alert also shows a phase badge (New, Continued, Extended,
+Expanded, Corrected, Expiring), read from the alert's VTEC action. Products without
+VTEC, such as air quality alerts, show none.
+
 NWS descriptions arrive hard-wrapped at 69 characters, a teletype legacy. `reformatText`
 (on by default) strips those breaks while preserving real paragraphs.
 
