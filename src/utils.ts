@@ -1353,6 +1353,11 @@ export interface ClockOptions {
   barPx?: number;
   /** layout: 'timeline': the axis span in seconds and the lane width in px. */
   timeline?: { spanS: number; lanePx: number } | undefined;
+  /**
+   * A moment the card must render at whatever the alerts say, e.g. the end of
+   * a source's outage debounce. Honoured with no alerts on screen.
+   */
+  wakeAtTs?: number | undefined;
 }
 
 // Next local midnight in `timeZone`, as epoch seconds. The second offset read
@@ -1375,11 +1380,12 @@ export function nextClockDelayMs(
   nowTs: number,
   opts: ClockOptions = {},
 ): number {
-  if (alerts.length === 0) return CLOCK_MAX_MS;
+  if (alerts.length === 0 && opts.wakeAtTs === undefined) return CLOCK_MAX_MS;
   let next = nowTs + CLOCK_MAX_MS / 1000;
   const at = (ts: number) => {
     if (ts >= nowTs && ts < next) next = ts;
   };
+  if (opts.wakeAtTs !== undefined) at(opts.wakeAtTs);
   // formatDuration / formatRelativeTime change when |ts - now| crosses a
   // whole minute (a whole hour past a day), counted from ts, not the clock.
   const rollover = (ts: number) => {

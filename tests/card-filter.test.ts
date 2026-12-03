@@ -598,3 +598,93 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
     cleanup();
   });
 });
+
+// nws_alerts 6.9+ keeps its alert sensor available through an API outage and
+// reports the outage on a connectivity sibling. The card reads that sibling so
+// the outage does not end at a plain all-clear.
+describe('outage signal from the API Status sibling (nws_alerts 6.9+)', () => {
+  const ALERTS = 'sensor.nws_alerts';
+  const STATUS = 'binary_sensor.nws_alerts_api_status';
+  const MIN = 60 * 1000;
+  const root = (card: CardInternals): ShadowRoot =>
+    (card as unknown as { shadowRoot: ShadowRoot }).shadowRoot;
+  const availabilityText = (card: CardInternals): string =>
+    (root(card).querySelector('.degraded-badge, .no-alerts-caveat')?.textContent || '').trim();
+
+  // `offForMs`: how long the sibling has been off; null leaves it on.
+  function outageHass(alerts: Record<string, unknown>[], offForMs: number | null, platform = 'nws_alerts'): HomeAssistant {
+    return {
+      states: {
+        [ALERTS]: { state: String(alerts.length), attributes: { Alerts: alerts, friendly_name: 'NWS Boulder' } },
+        [STATUS]: {
+          state: offForMs === null ? 'on' : 'off',
+          attributes: { device_class: 'connectivity' },
+          last_changed: new Date(Date.now() - (offForMs ?? 0)).toISOString(),
+        },
+      },
+      entities: {
+        [ALERTS]: { entity_id: ALERTS, device_id: 'dev1', platform },
+        [STATUS]: { entity_id: STATUS, device_id: 'dev1', platform },
+      },
+      locale: { language: 'en' },
+    } as unknown as HomeAssistant;
+  }
+  const config = (extra: Partial<WeatherAlertsCardConfig> = {}): WeatherAlertsCardConfig =>
+    ({ type: 'custom:weather-alerts-card', entity: ALERTS, ...extra });
+
+  it('names the source as not updating above the alerts it still holds', async () => {
+    const { card, cleanup } = await mountCard(config(), outageHass([nwsAlert('Tornado Warning', 'Extreme')], 6 * MIN));
+    expect(alertTitles(card)).toEqual(['Tornado Warning']);
+    expect(root(card).querySelector('.degraded-badge')).not.toBeNull();
+    expect(availabilityText(card)).toBe('NWS Boulder not updating');
+    cleanup();
+  });
+
+  it('qualifies the empty state once the held alerts are gone', async () => {
+    const { card, cleanup } = await mountCard(config({ hideNoAlerts: true }), outageHass([], 6 * MIN));
+    expect(root(card).querySelector('.no-alerts')).not.toBeNull();
+    expect(root(card).querySelector('.no-alerts-caveat')?.textContent).toContain('NWS Boulder not updating');
+    expect((card as unknown as HTMLElement).style.display).not.toBe('none');
+    cleanup();
+  });
+
+  it('shows the corner dot under compact', async () => {
+    const { card, cleanup } = await mountCard(
+      config({ unavailableBehavior: 'compact' }), outageHass([nwsAlert('Tornado Warning', 'Extreme')], 6 * MIN),
+    );
+    expect(root(card).querySelector('.degraded-dot')?.getAttribute('title')).toBe('NWS Boulder not updating');
+    cleanup();
+  });
+
+  it('stays quiet through a short blip', async () => {
+    const { card, cleanup } = await mountCard(config(), outageHass([nwsAlert('Tornado Warning', 'Extreme')], 1 * MIN));
+    expect(root(card).querySelector('.degraded-badge')).toBeNull();
+    cleanup();
+  });
+
+  it.each([
+    ['the sibling is on', outageHass([], null)],
+    ['the sensor belongs to another integration', outageHass([], 6 * MIN, 'rest')],
+  ])('shows a plain all-clear when %s', async (_name, hass) => {
+    const { card, cleanup } = await mountCard(config(), hass);
+    expect(root(card).querySelector('.no-alerts')).not.toBeNull();
+    expect(root(card).querySelector('.no-alerts-caveat')).toBeNull();
+    cleanup();
+  });
+
+  it('says nothing under unavailableBehavior: hide', async () => {
+    const { card, cleanup } = await mountCard(
+      config({ unavailableBehavior: 'hide' }), outageHass([nwsAlert('Tornado Warning', 'Extreme')], 6 * MIN),
+    );
+    expect(root(card).querySelector('.degraded-badge, .degraded-dot')).toBeNull();
+    cleanup();
+  });
+
+  it('counts a stale source with an unavailable one', async () => {
+    const hass = outageHass([], 6 * MIN);
+    hass.states['sensor.other'] = { state: 'unavailable', attributes: {} };
+    const { card, cleanup } = await mountCard(config({ entities: ['sensor.other'] }), hass);
+    expect(availabilityText(card)).toBe('2 sources unavailable');
+    cleanup();
+  });
+});

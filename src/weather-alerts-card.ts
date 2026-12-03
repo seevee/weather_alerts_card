@@ -10,6 +10,7 @@ import {
   deviceHasAnyEntity,
   subscribeEntityRegistry,
 } from './registry';
+import { staleSinceTs, isStale, STALE_AFTER_S } from './source-health';
 // Re-export for existing test imports.
 export { resolveDeviceAlertEntities, subscribeEntityRegistry } from './registry';
 
@@ -17,8 +18,13 @@ export { resolveDeviceAlertEntities, subscribeEntityRegistry } from './registry'
 // friendly_name for an explicitly-listed entity, or the device registry name
 // for a device — null only when no name can be resolved, in which case the
 // caption falls back to a generic singular instead of naming it.
+//
+// `stale` marks a source that is still answering but whose integration has
+// lost its upstream (source-health.ts): it may hold alerts, so it is reported
+// whether or not it does, and named as not updating instead of unavailable.
 interface BrokenSource {
   name: string | null;
+  stale?: boolean;
 }
 import {
   loadDismissals,
@@ -651,12 +657,30 @@ export class WeatherAlertsCard extends LitElement {
     if (this._mapTilesToken !== null) this._mapTilesToken = null;
   }
 
+  // The end of the nearest outage debounce still running on a configured
+  // entity. Nothing pushes state when it lapses (the integration writes once,
+  // at the first failed poll), so the clock has to bring the card back.
+  private _staleWakeTs(nowTs: number): number | undefined {
+    if (!this.hass) return undefined;
+    let wake: number | undefined;
+    for (const id of [this._config?.entity, ...(this._config?.entities || [])]) {
+      const since = id ? staleSinceTs(this.hass, id) : null;
+      if (since === null) continue;
+      const due = since + STALE_AFTER_S;
+      if (due > nowTs && (wake === undefined || due < wake)) wake = due;
+    }
+    return wake;
+  }
+
   // Re-aimed after every update from the alerts that update rendered. No
-  // alerts, nothing time-driven on screen: no timer at all.
+  // alerts and no outage debounce running, nothing time-driven on screen: no
+  // timer at all.
   private _armClock(): void {
     this._teardownClock();
-    if (!this.isConnected || document.hidden || this._alerts.length === 0) return;
+    if (!this.isConnected || document.hidden) return;
     const nowTs = Date.now() / 1000;
+    const wakeAtTs = this._staleWakeTs(nowTs);
+    if (this._alerts.length === 0 && wakeAtTs === undefined) return;
     let timeline: { spanS: number; lanePx: number } | undefined;
     if (this._isTimeline) {
       const win = computeTimelineWindow(this._alerts, this._config?.timelineHorizon, nowTs);
@@ -666,6 +690,7 @@ export class WeatherAlertsCard extends LitElement {
       timeZone: this._locale.timeZone,
       barPx: timeline ? 0 : this._hostPx || CLOCK_UNMEASURED_PX,
       timeline,
+      wakeAtTs,
     });
     this._clockTimer = setTimeout(this._onClockTick, delay);
   }
@@ -1537,6 +1562,9 @@ export class WeatherAlertsCard extends LitElement {
       // An id HA does not know (a typo, a removed integration, one not loaded
       // yet) is a dark source, not an empty one.
       if (!e || this._isBroken(id, e)) sources.push({ name: this._friendlyName(id) });
+      else if (isStale(staleSinceTs(this.hass, id), this._now)) {
+        sources.push({ name: this._friendlyName(id), stale: true });
+      }
     }
 
     const registry = this.hass.devices;
@@ -1580,6 +1608,7 @@ export class WeatherAlertsCard extends LitElement {
       // One dark source: name it when we can, else a generic singular — some
       // devices have no registry name, and "1 sources unavailable" from the
       // count string reads wrong.
+      if (only.name && only.stale) return t('card.sources_stale_named', this._lang, { name: only.name });
       return only.name
         ? t('card.sources_unavailable_named', this._lang, { name: only.name })
         : t('card.sources_unavailable_one', this._lang);

@@ -87,6 +87,30 @@ describe('card clock', () => {
     expect(card._clockTimer).toBeNull();
   });
 
+  // nws_alerts 6.9+ writes state once when an outage starts and nothing after,
+  // so the card has to wake itself when the debounce runs out (source-health.ts).
+  it('raises the outage signal when the debounce lapses, with no alerts and the house quiet', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const status = 'binary_sensor.nws_alerts_api_status';
+    const card = await mount({}, makeHass({
+      [NWS]: nwsState([]),
+      [status]: { state: 'off', attributes: { device_class: 'connectivity' }, last_changed: iso(Date.now() - 1 * MIN) },
+    }, {
+      entities: {
+        [NWS]: { entity_id: NWS, device_id: 'dev1', platform: 'nws_alerts' },
+        [status]: { entity_id: status, device_id: 'dev1', platform: 'nws_alerts' },
+      },
+    }));
+    const caveat = () => card.shadowRoot!.querySelector('.no-alerts-caveat');
+    expect(caveat()).toBeNull();
+    expect(card._clockTimer).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(62 * 1000);
+    await card.updateComplete;
+    expect(caveat()?.textContent).toContain('not updating');
+    // Stale and nothing else time-driven: the clock rests until hass pushes.
+    expect(card._clockTimer).toBeNull();
+  });
+
   it('removes an alert at its end under hideExpired, with the house quiet', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const card = await mount({}, makeHass({ [NWS]: nwsState([nwsAlert('a', 'Wind Advisory', HOUR), nwsAlert('b', 'Brief Warning', 90 * 1000)]) }));

@@ -379,6 +379,12 @@ rendering an empty, reassuring card. **A dead feed is not proof of safety.**
 - `'compact'` — an icon-only badge.
 - `'hide'` — no badge. **Not recommended.**
 
+A source can also be broken while its sensor still answers. NWS Alerts 6.9 and later
+keeps its sensor available through an NWS API outage and holds the last alerts it
+fetched. The card reads the integration's API Status sensor, and once that has been off
+for two minutes the badge reads "not updating" and sits above the held alerts. See the
+[NWS notes](/providers#nws-us).
+
 A visible badge keeps the card on screen even under `hideNoAlerts`. The card hides
 completely only when there are no alerts **and** `hideNoAlerts` is set **and** either
 `unavailableBehavior: 'hide'` or nothing is actually broken.

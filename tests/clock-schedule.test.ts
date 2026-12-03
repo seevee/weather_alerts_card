@@ -26,6 +26,19 @@ describe('nextClockDelayMs', () => {
     expect(nextClockDelayMs([], NOW)).toBe(CLOCK_MAX_MS);
   });
 
+  it('wakes for a moment of its own with no alerts on screen', () => {
+    expect(secs(nextClockDelayMs([], NOW, { wakeAtTs: NOW + 20 }))).toBe(20);
+  });
+
+  it('ignores a wake time already past, and one beyond the cap', () => {
+    expect(nextClockDelayMs([], NOW, { wakeAtTs: NOW - 5 })).toBe(CLOCK_MAX_MS);
+    expect(nextClockDelayMs([], NOW, { wakeAtTs: NOW + 300 })).toBe(CLOCK_MAX_MS);
+  });
+
+  it('takes the wake time when it comes before any alert boundary', () => {
+    expect(secs(nextClockDelayMs([alert(NOW - 3600, NOW + 3600 + 45)], NOW, { wakeAtTs: NOW + 10 }))).toBe(10);
+  });
+
   it('aims at the countdown rollover, phased from the alert, not the clock', () => {
     // Ends 30 min 20 s from now: "30m" turns "29m" in 20 s.
     expect(secs(nextClockDelayMs([alert(NOW - 3600, NOW + 1820)], NOW))).toBe(20);
