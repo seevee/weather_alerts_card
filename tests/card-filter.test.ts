@@ -642,7 +642,7 @@ describe('outage signal from the API Status sibling (nws_alerts 6.9+)', () => {
 
   it('names the device, not the sensor, when the registry has it', async () => {
     const hass = outageHass([nwsAlert('Tornado Warning', 'Extreme')], 6 * MIN);
-    hass.devices = { dev1: { id: 'dev1', name: 'NWS Alerts (Zone: COZ039)' } } as unknown as NonNullable<HomeAssistant['devices']>;
+    hass.devices = { dev1: { id: 'dev1', name: 'NWS Alerts (Zone: COZ039)' } };
     const { card, cleanup } = await mountCard(config(), hass);
     expect(availabilityText(card)).toBe('NWS Alerts (Zone: COZ039) not updating');
     cleanup();
