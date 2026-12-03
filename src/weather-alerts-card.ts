@@ -1563,7 +1563,12 @@ export class WeatherAlertsCard extends LitElement {
       // yet) is a dark source, not an empty one.
       if (!e || this._isBroken(id, e)) sources.push({ name: this._friendlyName(id) });
       else if (isStale(staleSinceTs(this.hass, id), this._now)) {
-        sources.push({ name: this._friendlyName(id), stale: true });
+        // The outage is the integration entry's, not one sensor's, so name the
+        // device. HA builds a sensor's friendly_name from device + entity name,
+        // which read "NWS Alerts (Zone: X) NWS Alerts Alerts not updating".
+        const deviceId = this.hass.entities?.[id]?.device_id;
+        const name = (deviceId && this._deviceName(deviceId)) || this._friendlyName(id);
+        sources.push({ name, stale: true });
       }
     }
 

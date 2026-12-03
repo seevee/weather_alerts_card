@@ -50,7 +50,7 @@ VTEC, such as air quality alerts, show none.
 From NWS Alerts 6.9 a zone or GPS sensor stays available through an NWS API outage. It
 keeps its last alerts and drops each one as it ends. The card watches the integration's
 API Status sensor for this: once it has been off for two minutes, the
-[broken-source badge](/configuration#broken-sources) names the sensor as not updating,
+[broken-source badge](/configuration#broken-sources) names the integration's device as not updating,
 above any alerts it still holds. A shorter gap shows nothing, since a single missed poll
 is routine. This needs the API Status sensor enabled, which it is by default. A
 tracker-mode sensor goes unavailable on a failed poll and is flagged the usual way.
