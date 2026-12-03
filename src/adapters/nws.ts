@@ -26,6 +26,42 @@ function collectZones(alert: NwsAlert): string[] {
   return zones;
 }
 
+// P-VTEC: /k.aaa.cccc.pp.s.####.yymmddThhnnZ-yymmddThhnnZ/. Only the action
+// (aaa) is read, for the phase badge; severity stays the feed's own.
+const VTEC_ACTION = /^\/[A-Z]\.([A-Z]{3})\./;
+
+const VTEC_PHASE_LABELS: Record<string, string> = {
+  NEW: 'New',
+  CON: 'Continued',
+  EXT: 'Extended',   // in time
+  EXB: 'Extended',   // in time and area
+  EXA: 'Expanded',   // in area
+  COR: 'Corrected',
+  EXP: 'Expiring',   // still listed only until the hazard's end
+};
+
+// Actions that end the event for the message's area. nws_alerts reads
+// /alerts/active, which never serves these, so this only guards a sensor built
+// on the all-messages endpoint: there a cancelled warning arrives with its
+// original end time and would be painted as live.
+const VTEC_ENDED = new Set(['CAN', 'UPG']);
+
+// The phase label for an alert, '' when it has none, or null when every action
+// on it has ended the event and the row should not be shown. One string per
+// alert in practice; where a message carries two (an upgrade names the event
+// it replaces), the live one is the phase.
+function vtecPhase(alert: NwsAlert): string | null {
+  if (!Array.isArray(alert.VTEC)) return '';
+  const actions: string[] = [];
+  for (const v of alert.VTEC as unknown[]) {
+    const action = typeof v === 'string' ? VTEC_ACTION.exec(v)?.[1] : undefined;
+    if (action) actions.push(action);
+  }
+  if (actions.length === 0) return '';
+  const live = actions.find(x => !VTEC_ENDED.has(x));
+  return live ? VTEC_PHASE_LABELS[live] ?? '' : null;
+}
+
 export class NwsAdapter implements AlertAdapter {
   provider: AlertProvider = 'nws';
 
@@ -46,12 +82,16 @@ export class NwsAdapter implements AlertAdapter {
     if (!Array.isArray(raw)) return [];
     // Skip non-object entries so a single malformed element can't crash
     // normalization of the rest of the array.
-    return (raw as unknown[])
-      .filter((a): a is NwsAlert => typeof a === 'object' && a !== null)
-      .map(a => this._normalize(a));
+    const alerts: WeatherAlert[] = [];
+    for (const a of raw as unknown[]) {
+      if (typeof a !== 'object' || a === null) continue;
+      const phase = vtecPhase(a as NwsAlert);
+      if (phase !== null) alerts.push(this._normalize(a as NwsAlert, phase));
+    }
+    return alerts;
   }
 
-  private _normalize(a: NwsAlert): WeatherAlert {
+  private _normalize(a: NwsAlert, phase: string): WeatherAlert {
     const severity = normalizeSeverity(a.Severity) as AlertSeverity;
     const hazardEndTs = parseTimestamp(a.Ends);
     return {
@@ -76,7 +116,7 @@ export class NwsAdapter implements AlertAdapter {
       eventCode: a.NWSCode || '',
       provider: 'nws',
       isTest: a.Status === 'Test',
-      phase: '',
+      phase,
       severityInferred: !a.Severity || normalizeSeverity(a.Severity) === 'unknown',
       certaintyInferred: false,
     };

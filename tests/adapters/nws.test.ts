@@ -220,6 +220,61 @@ describe('NwsAdapter', () => {
         expect(alerts[0].eventCode).toBe('');
       });
 
+      describe('VTEC phase (v6.9+)', () => {
+        const vtec = (action: string): string =>
+          `/O.${action}.KPSR.EH.W.0006.240719T1700Z-240721T0300Z/`;
+
+        it.each([
+          ['NEW', 'New'],
+          ['CON', 'Continued'],
+          ['EXT', 'Extended'],
+          ['EXB', 'Extended'],
+          ['EXA', 'Expanded'],
+          ['COR', 'Corrected'],
+          ['EXP', 'Expiring'],
+          ['ROU', ''],
+          ['ZZZ', ''],
+        ])('maps the %s action to "%s"', (action, label) => {
+          const alerts = adapter.parseAlerts(makeNwsAttributes([{ VTEC: [vtec(action)] }]));
+          expect(alerts[0].phase).toBe(label);
+        });
+
+        it.each([
+          ['absent (pre-v6.9)', undefined],
+          ['empty (non-VTEC product)', []],
+          ['not an array', '/O.CON.KPSR.EH.W.0006.240719T1700Z-240721T0300Z/'],
+          ['malformed strings', ['', 'O.CON', 42, null]],
+        ])('leaves phase empty when VTEC is %s', (_name, value) => {
+          const attrs = makeNwsAttributes([{}]);
+          (attrs['Alerts'] as Record<string, unknown>[])[0]['VTEC'] = value;
+          const alerts = adapter.parseAlerts(attrs);
+          expect(alerts).toHaveLength(1);
+          expect(alerts[0].phase).toBe('');
+        });
+
+        it('skips unparseable entries to reach the action', () => {
+          const alerts = adapter.parseAlerts(makeNwsAttributes([{ VTEC: ['garbage', vtec('EXT')] }]));
+          expect(alerts[0].phase).toBe('Extended');
+        });
+
+        it('drops cancelled and upgraded-away rows and keeps their siblings', () => {
+          const alerts = adapter.parseAlerts(makeNwsAttributes([
+            { ID: 'cancelled', VTEC: [vtec('CAN')] },
+            { ID: 'live', VTEC: [vtec('CON')] },
+            { ID: 'upgraded', VTEC: [vtec('UPG')] },
+          ]));
+          expect(alerts.map(a => a.id)).toEqual(['live']);
+        });
+
+        it('keeps a row that pairs an upgrade with its replacement event', () => {
+          const alerts = adapter.parseAlerts(makeNwsAttributes([
+            { ID: 'replacement', VTEC: [vtec('UPG'), vtec('NEW')] },
+          ]));
+          expect(alerts.map(a => a.id)).toEqual(['replacement']);
+          expect(alerts[0].phase).toBe('New');
+        });
+      });
+
       it('returns empty zones when AffectedZones and Geocode are absent', () => {
         const attrs = makeNwsAttributes([{
           AffectedZones: undefined,

@@ -292,6 +292,7 @@ export interface NwsAlert {
   Certainty?: string;
   Urgency?: string;
   NWSCode?: string;          // NWS PPS event code, e.g. "TOW", "SVW" (v6.6+)
+  VTEC?: string[];           // Raw P-VTEC strings, e.g. "/O.CON.KPSR.EH.W.0006.240719T1700Z-240721T0300Z/" (v6.9+; empty on non-VTEC products)
   Sent: string;
   Onset: string;
   Ends: string;
