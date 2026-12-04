@@ -6,6 +6,7 @@ export const en: TranslationMap = {
   'card.sources_unavailable_named': '{name} unavailable',
   'card.sources_unavailable_count': '{count} sources unavailable',
   'card.sources_unavailable_one': 'A source is unavailable',
+  'card.sources_stale_named': '{name} not updating',
   'card.preview': 'Sample Data',
   'card.read_details': 'Read Details',
   'card.open_source': 'Open {provider} Source',

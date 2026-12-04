@@ -75,6 +75,7 @@ export interface DeviceRegistryDisplayEntry {
 export interface HassEntity {
   state: string;
   attributes: Record<string, unknown>;
+  last_changed?: string;   // ISO time the state last changed; read only for the outage debounce (source-health.ts)
 }
 
 export interface EntityRegistryDisplayEntry {
@@ -174,7 +175,7 @@ export interface WeatherAlertsCardConfig {
   deduplicateHeadlines?: boolean; // undefined/true: filter redundant headlines; false: show all verbatim
   hideExpired?: boolean;     // undefined/true: hide expired alerts; false: show them (dimmed)
   hideNoAlerts?: boolean;    // undefined/false: show "No active alerts" banner; true: hide it
-  unavailableBehavior?: 'message' | 'compact' | 'hide'; // how a dark source (unavailable/unknown + zero parseable alerts, for SOME or ALL resolved entities) is signalled. The form depends on whether alerts exist to anchor to: with alerts, undefined/'message' shows an in-flow strip above them (names the source, counts when >1) and 'compact' floats a corner dot over them (label retained as accessible/title text); with no alerts, both collapse into a qualified empty state ("No active alerts" + caveat) — no strip or dot. 'hide': no signal at all. Any signal keeps the card on screen even under hideNoAlerts; the card fully hides only when there are no alerts AND hideNoAlerts is set AND (unavailableBehavior is 'hide' OR nothing is broken).
+  unavailableBehavior?: 'message' | 'compact' | 'hide'; // how a dark source (unavailable/unknown + zero parseable alerts, for SOME or ALL resolved entities; or stale, see source-health.ts) is signalled. The form depends on whether alerts exist to anchor to: with alerts, undefined/'message' shows an in-flow strip above them (names the source, counts when >1) and 'compact' floats a corner dot over them (label retained as accessible/title text); with no alerts, both collapse into a qualified empty state ("No active alerts" + caveat) — no strip or dot. 'hide': no signal at all. Any signal keeps the card on screen even under hideNoAlerts; the card fully hides only when there are no alerts AND hideNoAlerts is set AND (unavailableBehavior is 'hide' OR nothing is broken).
   showDetails?: boolean;     // undefined/true: show expandable detail panel; false: hide entirely
   expandDetails?: boolean;   // undefined/false: details collapsed behind toggle; true: details always visible, toggle removed
   showMetadata?: boolean;    // undefined/true: show metadata grid in details; false: hide
