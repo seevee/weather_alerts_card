@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.13.0 (2026-12-05)
+
+### Added
+- Show description and advice when the sensor sends them (#456) (closes #446)
+- Show the VTEC phase on nws_alerts 6.9+ (#459)
+- Flag an NWS API outage from the API Status sensor (#462)
+
+### Documentation
+- Phase badges in the feature list (#460)
+
+### Internal
+- Bump dompurify from 3.4.18 to 3.5.0 (#454)
+- Bump rolldown from 1.3.3 to 1.3.4 in the dev-deps group (#453)
+- Bump the eslint group across 1 directory with 2 updates (#455)
+- Bump the vitest group across 1 directory with 3 updates (#451)
+- Bump cross-spawn from 7.0.6 to 7.1.2 (#458)
+
 ## 3.12.1 (2026-11-29)
 
 ### Fixed
