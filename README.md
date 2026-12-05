@@ -214,7 +214,7 @@ the standard `ll-custom` event `browser_mod` listens for.
 
 ## Quick Start
 
-1. Install a weather alerts integration for your region (see [Supported Providers](#supported-providers))
+1. Install a weather alerts integration for your region (see [Supported Providers](#supported-providers)). Country not listed? [CAP Alerts](https://github.com/seevee/cap_alerts) reads about 100 more national weather services through its WMO provider
 2. Install this card via HACS: search "Weather Alerts Card"
 3. Add to your dashboard and select your alert entity
 
@@ -515,7 +515,7 @@ The card auto-detects the provider from entity attributes. Any integration that 
 | INMET | Brazil | [sigrist/inmet](https://github.com/sigrist/inmet) — one `geo_location.*` entity per active INMET alert; auto-collect the whole feed with `sources: [inmet]` |
 | PirateWeather | Global | [Pirate-Weather/pirate-weather-ha](https://github.com/Pirate-Weather/pirate-weather-ha) |
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
-| CAP Alerts | Multi-region (NWS, ECCC, MeteoAlarm, WMO) | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) — one sensor per active alert; pair with `device:` for auto-discovery. Ingests any CAP 1.2 feed, including the WMO Severe Weather Information Centre firehose for countries without a dedicated integration |
+| CAP Alerts | Multi-region: NWS, ECCC, MeteoAlarm, BBK / NINA, Australia (NSW, QLD, WA, TAS), GeoSphere Austria, U.S. tsunami centers, GDACS, and WMO | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) — one sensor per active alert; pair with `device:` for auto-discovery. Its WMO provider reads about 100 national weather services that have no dedicated integration |
 
 > **Note on ECCC.** For Environment and Climate Change Canada alerts, [CAP Alerts](https://github.com/seevee/cap_alerts) with its ECCC provider is the recommended source: it reads the fuller NAAD feed and carries the alert polygons. From card 3.10 the built-in `environment_canada` integration works as well, with no extra setup. See [Canada: ECCC via CAP Alerts](#canada-eccc-via-cap-alerts) below.
 

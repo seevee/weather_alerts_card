@@ -3,6 +3,8 @@
 ## Quick start
 
 1. Install a weather alerts integration for your region — see [Providers](./providers).
+   Country not listed? [CAP Alerts](https://github.com/seevee/cap_alerts) reads about 100
+   more national weather services through its WMO provider.
 2. Install this card via HACS: search **Weather Alerts Card**.
 3. Add it to your dashboard and select your alert entity.
 
