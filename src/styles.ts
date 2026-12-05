@@ -316,6 +316,7 @@ export const cardStyles = css`
     box-sizing: border-box;
     border: 2px solid transparent;
     transition: border 0.2s, background 0.2s, color 0.2s;
+    position: relative; /* hosts the .provider-tag */
   }
 
   /* Temporal state: active — icon "lights up" with solid ring */
@@ -861,18 +862,42 @@ export const cardStyles = css`
     border: 1px solid var(--divider-color);
   }
 
-  .provider-hint {
-    font-size: calc(0.7rem * var(--wac-scale, 1));
+  /* The source, as a tag over the bottom of the icon's ring (showProvider,
+     #423). Neutral on purpose: in the default theme minor is already blue and
+     moderate orange, so a source color would read as a severity. It may run a
+     few pixels wider than a compact or timeline icon ("NINA+1"); that lands in
+     the row's own padding, never on the title. */
+  .provider-tag {
+    position: absolute;
+    left: 50%;
+    bottom: calc(-7px * var(--wac-scale, 1));
+    transform: translateX(-50%);
+    z-index: 2;
+    padding: 0 4px;
+    border: 1px solid var(--divider-color);
+    border-radius: 7px;
+    /* Opaque on purpose, not the card's own (possibly translucent) surface:
+       the tag covers part of the icon's ring, and the ring showing through
+       made the letters unreadable. */
+    background: var(--wac-provider-tag-background, var(--card-background-color));
     color: var(--secondary-text-color);
-    letter-spacing: 0.5px;
-    opacity: 0.5;
-    margin-right: 6px;
-    flex-shrink: 0;
+    font-size: calc(9px * var(--wac-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: calc(13px * var(--wac-scale, 1));
+    white-space: nowrap;
   }
-  .provider-hint::after {
-    content: '·';
-    margin-left: 6px;
-    opacity: 0.6;
+  .compact .provider-tag {
+    bottom: calc(-6px * var(--wac-scale, 1));
+    padding: 0 3px;
+    font-size: calc(8px * var(--wac-scale, 1));
+    line-height: calc(11px * var(--wac-scale, 1));
+  }
+  .timeline .provider-tag {
+    bottom: calc(-6px * var(--wac-scale, 1));
+    padding: 0 2px;
+    font-size: calc(7.5px * var(--wac-scale, 1));
+    line-height: calc(10px * var(--wac-scale, 1));
   }
   .footer-link { text-align: right; margin-top: 10px; }
   .footer-link a {

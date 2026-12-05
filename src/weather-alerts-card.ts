@@ -1955,9 +1955,10 @@ export class WeatherAlertsCard extends LitElement {
           <div class="icon-box">
             ${this._renderPulseRing(alert)}
             <ha-icon icon=${alert.providerIcon ?? getWeatherIcon(alert.iconHint || alert.event)}></ha-icon>
+            ${this._renderProviderTag(alert)}
           </div>
           <div class="timeline-gutter-text">
-            <span class="alert-title">${this._renderProviderHint(alert, true)}${alert.event}</span>
+            <span class="alert-title">${alert.event}</span>
             <span class="timeline-time">${timeLabel}</span>
           </div>
         </div>
@@ -2033,8 +2034,8 @@ export class WeatherAlertsCard extends LitElement {
         >
           <div class="icon-box">
             <ha-icon icon=${alert.providerIcon ?? getWeatherIcon(alert.iconHint || alert.event)}></ha-icon>
+            ${this._renderProviderTag(alert)}
           </div>
-          ${this._renderProviderHint(alert)}
           <span class="alert-title">${alert.event}</span>
           <span class="compact-time">${compactTimeLabel}</span>
           ${tapAction ? nothing : html`
@@ -2137,10 +2138,10 @@ export class WeatherAlertsCard extends LitElement {
       <div class="alert-header-row">
         <div class="icon-box">
           <ha-icon icon=${alert.providerIcon ?? getWeatherIcon(alert.iconHint || alert.event)}></ha-icon>
+          ${this._renderProviderTag(alert)}
         </div>
         <div class="info-box">
           <div class="title-row">
-            ${this._renderProviderHint(alert)}
             <span class="alert-title">${alert.event}</span>
           </div>
           ${this._renderHeadline(alert)}
@@ -2189,20 +2190,21 @@ export class WeatherAlertsCard extends LitElement {
     `;
   }
 
-  private _renderProviderHint(alert: WeatherAlert, counted = false): TemplateResult | typeof nothing {
+  /** The source, as a tag on the icon (#423). Beside the title it cost the
+   *  title its width: "DWD + NINA" left a compact row "Tornado of..." and a
+   *  timeline row two letters. On the icon it costs nothing, in any layout. */
+  private _renderProviderTag(alert: WeatherAlert): TemplateResult | typeof nothing {
     if (this._config?.showProvider !== true) return nothing;
     // The kept provider first, then every provider whose copy of this alert
-    // dedup dropped. '+', because the hint already ends in a '·' separator.
+    // dedup dropped.
     const codes = [alert.provider, ...(alert.alsoFrom ?? [])]
       .map(p => PROVIDER_SHORT[p] || p.toUpperCase());
     const full = codes.join(' + ');
-    // The timeline gutter is too narrow for the list ("DWD + NINA" left one
-    // letter of the title), so it counts the others: "DWD +1". The full list
-    // is the tooltip, and the detail pop-up a row tap opens spells it out.
-    if (counted && codes.length > 1) {
-      return html`<span class="provider-hint" title=${full}>${codes[0]} +${codes.length - 1}</span>`;
-    }
-    return html`<span class="provider-hint">${full}</span>`;
+    // A tag has room for one name, so the others are counted: "DWD+1". The
+    // full list is the tooltip, and the expanded details spell it out
+    // (_renderSourceRow).
+    const text = codes.length > 1 ? `${codes[0]}+${codes.length - 1}` : codes[0];
+    return html`<span class="provider-tag" title=${full} aria-label=${full}>${text}</span>`;
   }
 
   private _renderHeadline(alert: WeatherAlert): TemplateResult | typeof nothing {
@@ -2315,6 +2317,7 @@ export class WeatherAlertsCard extends LitElement {
             </div>
           ` : nothing}
           ${alert.areaDesc ? this._renderAreaRow(alert, lang) : nothing}
+          ${this._renderSourceRow(alert, lang)}
         </div>
         ` : nothing}
 
@@ -2331,6 +2334,21 @@ export class WeatherAlertsCard extends LitElement {
             </a>
           </div>
         ` : nothing}
+      </div>
+    `;
+  }
+
+  // The tag on the icon is a short code and counts a merged alert's other
+  // providers ("DWD+1"); its tooltip names them, but a wall tablet has no
+  // hover. The details spell every source out by its full name.
+  private _renderSourceRow(alert: WeatherAlert, lang: string): TemplateResult | typeof nothing {
+    if (this._config?.showProvider !== true) return nothing;
+    const names = [alert.provider, ...(alert.alsoFrom ?? [])]
+      .map(p => PROVIDER_LABELS[p] || p.toUpperCase());
+    return html`
+      <div class="meta-item source-row" style="grid-column: 1 / -1;">
+        <span class="meta-label">${t('detail.source', lang)}</span>
+        <span class="meta-value">${names.join(' + ')}</span>
       </div>
     `;
   }
