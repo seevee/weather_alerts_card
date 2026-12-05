@@ -61,13 +61,24 @@ export const cardStyles = css`
 
        --wac-card-background   outer wrapper fill.  default:
                                var(--ha-card-background, var(--card-background-color))
+       --wac-card-overflow     outer wrapper clip.  default: hidden (see ha-card below)
        --wac-alert-background  per-alert fill.       default: transparent
                                (reveals the outer surface — no compounding)
-       --wac-alert-border-radius  per-alert corners. default: 12px full / 8px compact
-       --wac-alert-border      per-alert border.     default: 1px solid var(--divider-color)
-       --wac-alert-shadow      per-alert shadow.     default:
-                               var(--ha-card-box-shadow, 0 2px 5px rgba(0,0,0,0.1))
-       --wac-alert-gap         inter-alert vgap.     default: 16px full / 4px compact */
+       --wac-alert-border-radius  per-alert corners. default: 0px
+       --wac-alert-border      per-alert border.     default: none
+       --wac-alert-shadow      per-alert shadow.     default: none
+       --wac-alert-gap         inter-alert vgap.     default: 0px
+       --wac-alert-divider     line between alerts.  default: 1px solid
+                               var(--divider-color) while the gap is 0px, else none
+       --wac-alert-severity-outline  width of the severity-colored ring on
+                               severe and extreme alerts. default: 0px
+
+     The defaults are one frame, plain rows (#467): <ha-card> draws the only
+     border and the alerts inside it are separated by a divider, the way core's
+     entities card is built. Up to 3.13 every alert drew its own border and
+     shadow inside that frame, which doubled the line on current Home Assistant.
+     The boxed look is still reachable from these tokens alone; the README has
+     the recipe. */
 
   /* Positioning context for the degraded corner dot (see .degraded-dot).
      The outer surface is the single painted layer: inner .alert-card boxes
@@ -78,6 +89,13 @@ export const cardStyles = css`
   ha-card {
     position: relative;
     background: var(--wac-card-background, var(--ha-card-background, var(--card-background-color)));
+  }
+
+  /* Rows are square and run edge to edge, so the frame's rounded corners have
+     to clip them: Home Assistant's ha-card does not clip its own content. The
+     timeline is left alone, its rows never reach the frame. */
+  ha-card:not(.timeline) {
+    overflow: var(--wac-card-overflow, hidden);
   }
 
   .error {
@@ -172,14 +190,26 @@ export const cardStyles = css`
     --wac-progress-fill-opacity: 0.10;
     --wac-progress-fill-expired-opacity: 0.06;
     position: relative;
-    margin-bottom: var(--wac-alert-gap, 16px);
+    margin-bottom: var(--wac-alert-gap, 0px);
     padding: 0;
-    border-radius: var(--wac-alert-border-radius, 12px);
+    border-radius: var(--wac-alert-border-radius, 0px);
     background: var(--wac-alert-background, transparent);
-    border: var(--wac-alert-border, 1px solid var(--divider-color));
-    box-shadow: var(--wac-alert-shadow, var(--ha-card-box-shadow, 0 2px 5px rgba(0,0,0,0.1)));
+    border: var(--wac-alert-border, none);
+    box-shadow: var(--wac-alert-shadow, none);
     overflow: hidden;
-    transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out, transform 0.15s ease-out;
+    transition: box-shadow 0.2s ease-in-out, transform 0.15s ease-out;
+  }
+
+  /* The line between two alerts, drawn only where they touch: its width is
+     1px minus the gap, clamped to 0..1px, so any gap of a pixel or more (the
+     pill recipes) drops it without a second token. A theme that boxes its rows
+     sets --wac-alert-divider to its row border, or the row loses its top edge.
+     The gap has to carry a unit (0px, not 0) for the subtraction to be valid. */
+  .alert-card + .alert-card {
+    border-top: var(
+      --wac-alert-divider,
+      clamp(0px, calc(1px - var(--wac-alert-gap, 0px)), 1px) solid var(--divider-color)
+    );
   }
 
   /* Contrast boost: only when theme mode matches the failing side.
@@ -216,7 +246,7 @@ export const cardStyles = css`
   }
   .alert-card.tappable:focus-visible {
     outline: 2px solid var(--wac-focus-ring, var(--primary-color));
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 
   .alert-card::before {
@@ -227,9 +257,13 @@ export const cardStyles = css`
     background: var(--color);
   }
 
+  /* Severity ring for boxed rows. An outline, not border-color: the divider
+     above is a border too and must keep its own color. Drawn over the row
+     border (offset = -width); a width of 0 draws nothing. */
   .alert-card.severity-extreme,
   .alert-card.severity-severe {
-    border-color: var(--color);
+    outline: var(--wac-alert-severity-outline, 0px) solid var(--color);
+    outline-offset: calc(-1 * var(--wac-alert-severity-outline, 0px));
   }
 
   /* Rendered only for severe/extreme alerts. Sits under the content and the
@@ -940,20 +974,6 @@ export const cardStyles = css`
   }
 
   /* --- COMPACT LAYOUT --- */
-  .compact .alert-card {
-    margin-bottom: var(--wac-alert-gap, 4px);
-    border-radius: var(--wac-alert-border-radius, 8px);
-  }
-
-  /* Re-assert the last-child gap reset for compact: the generic
-     .alert-card:last-child rule above has equal specificity but loses on
-     source order to .compact .alert-card, which would otherwise leave a
-     trailing --wac-alert-gap below the last chip (visible as stray bottom
-     margin, and previously hand-patched with margin-bottom:0 !important). */
-  .compact .alert-card:last-child {
-    margin-bottom: 0;
-  }
-
   .compact .alert-card::before {
     display: block;
     top: auto;

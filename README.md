@@ -41,9 +41,14 @@ is the same material with more room to breathe, plus per-provider setup detail.
 The card exposes a small, stable set of CSS custom properties for its surfaces.
 Set them from theme YAML, [card-mod](https://github.com/thomasloven/lovelace-card-mod),
 or a dashboard `style:` block — no card config needed. Unset, every token falls
-back to the value the card has always used, so the default look is unchanged.
+back to the default in the table below.
 
-The outer `<ha-card>` is the single painted surface; each alert box defaults to a
+The card is one frame with plain rows inside, like Home Assistant's own entities
+card: the outer `<ha-card>` draws the only border, and a divider separates the
+alerts. Up to 3.13 every alert also drew its own border and shadow inside that
+frame; the [classic boxed look](#classic-boxed-look) below brings that back.
+
+The outer `<ha-card>` is the single painted surface; each alert defaults to a
 **transparent** fill and reveals it. That means a translucent theme
 (`--ha-card-background: rgba(...)`) renders its alpha exactly once, instead of
 compounding into a "solid" look on the alert bodies. The standard
@@ -53,11 +58,14 @@ work as expected.
 | Token | Default | Controls |
 |-------|---------|----------|
 | `--wac-card-background` | `var(--ha-card-background, var(--card-background-color))` | Outer card wrapper fill |
-| `--wac-alert-background` | `transparent` | Per-alert box fill (reveals the outer surface) |
-| `--wac-alert-border-radius` | `12px` (full) / `8px` (compact) | Per-alert corner radius |
-| `--wac-alert-border` | `1px solid var(--divider-color)` | Per-alert border |
-| `--wac-alert-shadow` | `var(--ha-card-box-shadow, 0 2px 5px rgba(0,0,0,0.1))` | Per-alert shadow |
-| `--wac-alert-gap` | `16px` (full) / `4px` (compact) | Vertical gap between alerts |
+| `--wac-card-overflow` | `hidden` | Whether the frame clips the rows to its rounded corners. `visible` for a look where rows cast shadows or sit on a transparent wrapper |
+| `--wac-alert-background` | `transparent` | Per-alert fill (reveals the outer surface) |
+| `--wac-alert-border-radius` | `0px` | Per-alert corner radius |
+| `--wac-alert-border` | `none` | Per-alert border |
+| `--wac-alert-shadow` | `none` | Per-alert shadow |
+| `--wac-alert-gap` | `0px` | Vertical gap between alerts. Give it a unit (`0px`, not `0`) |
+| `--wac-alert-divider` | `1px solid var(--divider-color)` while the gap is `0px`, else none | Line between two alerts |
+| `--wac-alert-severity-outline` | `0px` | Width of a severity-colored ring around severe and extreme alerts |
 | `--wac-progress-fill-color` | `var(--wac-progress-fg)` | Wash color for `progressFill: background` (inherits the severity color + contrast boost) |
 | `--wac-progress-fill-opacity` | `0.10` (light) / `0.14` (dark) | Wash strength — kept low so alert text stays legible |
 | `--wac-progress-fill-expired-opacity` | `0.06` | Dimmer wash for expired rows |
@@ -84,12 +92,39 @@ card_mod:
     }
 ```
 
+<a id="classic-boxed-look"></a>
+**Classic boxed look** — every alert its own rounded box with a gap between
+them and a red ring on severe and extreme alerts, the card's look up to 3.13.
+The wrapper turns invisible so the boxes are the only frames, which is how
+Mushroom's chips and Bubble Card build the same shape:
+
+```yaml
+type: custom:weather-alerts-card
+entity: sensor.nws_alerts_alerts
+card_mod:
+  style: |
+    ha-card {
+      --wac-card-background: transparent;
+      --wac-card-overflow: visible;
+      --ha-card-border-width: 0;
+      --wac-alert-background: var(--ha-card-background, var(--card-background-color));
+      --wac-alert-border: 1px solid var(--divider-color);
+      --wac-alert-divider: 1px solid var(--divider-color);
+      --wac-alert-border-radius: 12px; /* 8px suits layout: compact */
+      --wac-alert-gap: 16px;           /* 4px suits layout: compact */
+      --wac-alert-severity-outline: 1px;
+    }
+```
+
+A card `title` sits above the boxes with no frame of its own in this look.
+
 **Pill / chip look** — filled alert boxes on a transparent wrapper, built from the
 surface tokens (approximates a [Bubble Card](https://github.com/Clooos/Bubble-Card)
 style; contributed in [#144](https://github.com/seevee/weather_alerts_card/issues/144)).
-Note the standard `--ha-card-box-shadow: none` alongside the tokens: with a
-transparent `--wac-card-background`, the outer `<ha-card>` would otherwise still
-cast its own shadow around the now-invisible wrapper.
+Note the standard `--ha-card-box-shadow: none` and `--ha-card-border-width: 0`
+alongside the tokens: with a transparent `--wac-card-background`, the outer
+`<ha-card>` would otherwise still draw its own shadow and border around the
+now-invisible wrapper.
 
 ```yaml
 type: custom:weather-alerts-card
@@ -102,6 +137,7 @@ card_mod:
     ha-card {
       --wac-card-background: transparent;
       --ha-card-box-shadow: none; /* flatten the now-invisible outer wrapper */
+      --ha-card-border-width: 0;  /* and drop its border */
       --wac-alert-background: rgb(40, 40, 40);
       --wac-alert-border: none;
       --wac-alert-border-radius: 28px;

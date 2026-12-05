@@ -2,40 +2,58 @@ import { describe, it, expect } from 'vitest';
 import { cardStyles } from '../src/styles';
 
 // Contract / regression guard for the --wac-* surface-theming tokens
-// (issue #215). These assertions pin each token's fallback to the exact
-// literal that was hardcoded before the token retarget, so the opaque-theme
-// render stays byte-identical and the compounding fix cannot silently regress.
+// (issue #215) and for the one-frame default (#467): <ha-card> draws the only
+// border, the alerts inside it are plain rows with a divider between them.
 describe('cardStyles surface tokens', () => {
   const css = cardStyles.cssText;
 
-  it('routes each themeable surface declaration through a --wac-* token with its prior default', () => {
-    // Full-layout .alert-card (steps 1–5)
+  it('routes each themeable surface declaration through a --wac-* token', () => {
     expect(css).toContain('var(--wac-alert-background, transparent)');
-    expect(css).toContain('var(--wac-alert-border-radius, 12px)');
-    expect(css).toContain('var(--wac-alert-border, 1px solid var(--divider-color))');
-    expect(css).toContain('var(--wac-alert-shadow, var(--ha-card-box-shadow, 0 2px 5px rgba(0,0,0,0.1)))');
-    expect(css).toContain('var(--wac-alert-gap, 16px)');
-
-    // Compact-layout overrides — same tokens, site-specific fallbacks (step 6)
-    expect(css).toContain('var(--wac-alert-gap, 4px)');
-    expect(css).toContain('var(--wac-alert-border-radius, 8px)');
-
-    // Outer ha-card surface (step 7)
+    expect(css).toContain('var(--wac-alert-border-radius, 0px)');
+    expect(css).toContain('var(--wac-alert-border, none)');
+    expect(css).toContain('var(--wac-alert-shadow, none)');
+    expect(css).toContain('var(--wac-alert-gap, 0px)');
     expect(css).toContain('var(--wac-card-background, var(--ha-card-background, var(--card-background-color)))');
+  });
+
+  it('gives a row no border, shadow or radius of its own by default (#467)', () => {
+    // Home Assistant's ha-card already draws a 1px border and no shadow. A row
+    // border beside it read as one thick line, and a shadow matched no core card.
+    expect(css).not.toContain('var(--wac-alert-border, 1px solid var(--divider-color))');
+    expect(css).not.toMatch(/--wac-alert-shadow,\s*var\(--ha-card-box-shadow/);
+    expect(css).not.toContain('0 2px 5px rgba(0,0,0,0.1)');
+    // Compact shares the defaults, so it carries no overrides of its own.
+    expect(css).not.toMatch(/\.compact \.alert-card\s*{[^}]*--wac-alert-(gap|border-radius)/);
+    expect(css).not.toContain('.compact .alert-card:last-child');
+  });
+
+  it('draws a divider only between rows that touch', () => {
+    const rule = css.match(/\.alert-card \+ \.alert-card\s*{([^}]*)}/)?.[1] ?? '';
+    expect(rule).toContain('--wac-alert-divider');
+    // 1px minus the gap, clamped: a gap of a pixel or more drops the line.
+    expect(rule).toMatch(/clamp\(0px, calc\(1px - var\(--wac-alert-gap, 0px\)\), 1px\) solid var\(--divider-color\)/);
+  });
+
+  it('clips the square rows to the frame, except in the timeline', () => {
+    // ha-card does not clip its own content, so a square row would poke past
+    // the rounded corners.
+    expect(css).toMatch(/ha-card:not\(\.timeline\)\s*{\s*overflow:\s*var\(--wac-card-overflow, hidden\)/);
+    // A focus ring outside the row would be clipped with it.
+    expect(css).toMatch(/\.alert-card\.tappable:focus-visible\s*{[^}]*outline-offset:\s*-2px/);
+  });
+
+  it('keeps the severity ring off unless a theme asks for it', () => {
+    // An outline, not border-color: the divider is a border and must keep its
+    // own color on a severe row.
+    const rule = css.match(/\.alert-card\.severity-extreme,\s*\.alert-card\.severity-severe\s*{([^}]*)}/)?.[1] ?? '';
+    expect(rule).toContain('outline: var(--wac-alert-severity-outline, 0px) solid var(--color)');
+    expect(rule).not.toContain('border-color');
   });
 
   it('no longer paints the inner alert body with the opaque card background', () => {
     // The pre-change literal must be gone: an opaque inner fill over the
     // painted outer surface is exactly the compounding bug #215 removes.
     expect(css).not.toContain('background: var(--card-background-color);');
-  });
-
-  it('resets the trailing gap on the last compact chip', () => {
-    // The generic `.alert-card:last-child { margin-bottom: 0 }` reset has equal
-    // specificity to `.compact .alert-card` and loses on source order, so
-    // compact needs its own last-child reset or the last chip keeps a stray
-    // --wac-alert-gap. Guard it: this rule is easy to drop when reordering.
-    expect(css).toContain('.compact .alert-card:last-child');
   });
 });
 
