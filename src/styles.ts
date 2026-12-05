@@ -278,6 +278,22 @@ export const cardStyles = css`
     opacity: 0;
     animation: pulse-ring 2s ease-in-out infinite;
   }
+  /* A row is square but the frame that clips it is not, so a square ring lost
+     its corners on the first and last row. Those two follow the frame's curve.
+     The frame's own radius, not radius minus border width: themes set that
+     width to a unitless 0, which a calc() cannot subtract, and the half pixel
+     is not visible. max() keeps a theme's row radius when it is the larger. */
+  ha-card:not(.compact) > .alert-card > .pulse-ring {
+    --wac-ring-corner: max(var(--wac-alert-border-radius, 0px), var(--ha-card-border-radius, 12px));
+  }
+  ha-card.flush-top:not(.compact) > :nth-child(1 of .alert-card) > .pulse-ring {
+    border-top-left-radius: var(--wac-ring-corner);
+    border-top-right-radius: var(--wac-ring-corner);
+  }
+  ha-card:not(.compact) > :nth-last-child(1 of .alert-card) > .pulse-ring {
+    border-bottom-left-radius: var(--wac-ring-corner);
+    border-bottom-right-radius: var(--wac-ring-corner);
+  }
 
   /* --- HEADER --- */
   .alert-header-row {
@@ -974,6 +990,21 @@ export const cardStyles = css`
   }
 
   /* --- COMPACT LAYOUT --- */
+  /* A compact row pulses its left edge, not a ring: around a one-line row the
+     ring's bottom edge merged with the progress bar into one thick line and
+     boxed every severe row. The bar is the full layout's accent stripe, fading
+     in and out, and the frame clips it at the corners like that stripe. 4px
+     keeps that stripe's proportion to the icon (6px beside 44px, 4px beside
+     32px), and it follows the font-size setting as the icon does. */
+  .compact .alert-card > .pulse-ring {
+    inset: 0 auto 0 0;
+    width: calc(4px * var(--wac-scale, 1));
+    border-radius: 0;
+    background: var(--color);
+    box-shadow: none;
+    z-index: 3; /* over the progress bar and its elapsed cover (1, 2) */
+  }
+
   .compact .alert-card::before {
     display: block;
     top: auto;

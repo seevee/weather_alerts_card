@@ -42,6 +42,25 @@ describe('cardStyles surface tokens', () => {
     expect(css).toMatch(/\.alert-card\.tappable:focus-visible\s*{[^}]*outline-offset:\s*-2px/);
   });
 
+  it('rounds the pulse ring to the frame on the first and last row', () => {
+    // The first row is flush with the frame only without a title or strip
+    // above it, which the card marks with .flush-top.
+    expect(css).toContain('--wac-ring-corner: max(var(--wac-alert-border-radius, 0px), var(--ha-card-border-radius, 12px))');
+    expect(css).toMatch(/ha-card\.flush-top:not\(\.compact\) > :nth-child\(1 of \.alert-card\) > \.pulse-ring\s*{[^}]*border-top-left-radius:\s*var\(--wac-ring-corner\)/);
+    expect(css).toMatch(/ha-card:not\(\.compact\) > :nth-last-child\(1 of \.alert-card\) > \.pulse-ring\s*{[^}]*border-bottom-right-radius/);
+    // No calc() on the frame's border width: themes set it to a unitless 0.
+    expect(css).not.toContain('--wac-frame-inner-radius');
+  });
+
+  it('pulses a compact row on its left edge, not as a ring', () => {
+    // A ring around a one-line row merged with the progress bar under it.
+    const rule = css.match(/\.compact \.alert-card > \.pulse-ring\s*{([^}]*)}/)?.[1] ?? '';
+    expect(rule).toContain('inset: 0 auto 0 0');
+    expect(rule).toContain('width: calc(4px * var(--wac-scale, 1))');
+    expect(rule).toContain('background: var(--color)');
+    expect(rule).toContain('box-shadow: none');
+  });
+
   it('keeps the severity ring off unless a theme asks for it', () => {
     // An outline, not border-color: the divider is a border and must keep its
     // own color on a severe row.

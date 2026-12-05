@@ -1711,9 +1711,11 @@ export class WeatherAlertsCard extends LitElement {
     // The strip and dot are anchored forms — they only render over real alerts.
     const strip = signalAvailability && hasAlerts && behavior === 'message';
     const dot = signalAvailability && hasAlerts && behavior === 'compact';
+    // The first row touches the frame's top edge only with nothing above it.
+    const flushClass = !this._config.title && !strip ? 'flush-top' : '';
 
     return html`
-      <ha-card .header=${this._config.title || ''} class="${animClass} ${layoutClass} ${fillClass}" data-theme-mode=${this._themeMode} style=${this._scaleStyle}>
+      <ha-card .header=${this._config.title || ''} class="${animClass} ${layoutClass} ${fillClass} ${flushClass}" data-theme-mode=${this._themeMode} style=${this._scaleStyle}>
         ${dot ? this._renderDegradedDot(brokenSources) : nothing}
         ${strip ? this._renderDegradedStrip(brokenSources) : nothing}
         ${hasAlerts
