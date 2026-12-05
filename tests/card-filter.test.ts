@@ -143,7 +143,7 @@ describe('hideTestAlerts', () => {
       ...config, entities: ['sensor.cap_alert_tsunami', 'sensor.cap_alert_actual'], showProvider: true,
     }, hass);
     expect(alertTitles(card)).toEqual(['Tsunami Warning']);
-    expect(card.shadowRoot?.querySelector('.provider-hint')?.textContent?.trim()).toBe('CAP');
+    expect(card.shadowRoot?.querySelector('.icon-box .provider-tag')?.textContent?.trim()).toBe('CAP');
     cleanup();
   });
 });
@@ -555,7 +555,7 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
   const hints = (card: CardInternals): string[] => {
     const root = (card as unknown as { shadowRoot: ShadowRoot | null }).shadowRoot;
     if (!root) throw new Error('no shadowRoot');
-    return [...root.querySelectorAll('.provider-hint')].map(el => (el.textContent || '').trim());
+    return [...root.querySelectorAll('.icon-box .provider-tag')].map(el => (el.textContent || '').trim());
   };
 
   it.each([
@@ -567,11 +567,32 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
       hass,
     );
     expect(alertTitles(card)).toEqual(['STURMBÖEN']);
-    expect(hints(card)).toEqual(['DWD + NINA']);
+    expect(hints(card)).toEqual(['DWD+1']);
+    const root = (card as unknown as { shadowRoot: ShadowRoot }).shadowRoot;
+    expect(root.querySelector('.provider-tag')?.getAttribute('title')).toBe('DWD + NINA');
+    // The tag sits on the icon so the title keeps its width (#423).
+    expect(root.querySelector('.alert-title')?.querySelector('.provider-tag')).toBeNull();
+    expect(root.querySelector('.provider-hint')).toBeNull();
     cleanup();
   });
 
-  it('counts the other providers in the narrow timeline gutter, with the list as tooltip', async () => {
+  it('names every source in full in the expanded details, and only with showProvider on', async () => {
+    const base = { type: 'custom:weather-alerts-card', entity: 'sensor.dwd_current', entities: ['binary_sensor.nina_warning_1'] };
+    const sourceRow = async (card: CardInternals): Promise<string | undefined> => {
+      const root = (card as unknown as { shadowRoot: ShadowRoot }).shadowRoot;
+      root.querySelector<HTMLElement>('.details-summary')!.click();
+      await (card as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      return root.querySelector('.source-row .meta-value')?.textContent?.trim();
+    };
+    const on = await mountCard({ ...base, showProvider: true }, hass);
+    expect(await sourceRow(on.card)).toBe('DWD + NINA');
+    on.cleanup();
+    const off = await mountCard(base, hass);
+    expect(await sourceRow(off.card)).toBeUndefined();
+    off.cleanup();
+  });
+
+  it('tags the timeline icon the same way, with the list as tooltip', async () => {
     const { card, cleanup } = await mountCard(
       {
         type: 'custom:weather-alerts-card', entity: 'binary_sensor.nina_warning_1',
@@ -580,8 +601,8 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
       hass,
     );
     const root = (card as unknown as { shadowRoot: ShadowRoot }).shadowRoot;
-    const hint = root.querySelector('.timeline-row .provider-hint');
-    expect((hint?.textContent || '').trim()).toBe('DWD +1');
+    const hint = root.querySelector('.timeline-row .icon-box .provider-tag');
+    expect((hint?.textContent || '').trim()).toBe('DWD+1');
     expect(hint?.getAttribute('title')).toBe('DWD + NINA');
     cleanup();
   });
