@@ -92,9 +92,12 @@ if [ "$RESUMING" = true ]; then
 else
 
   if [ -z "$BUMP" ]; then
+    # The conventionalcommits preset, not angular: angular has no "!" syntax,
+    # so a "feat(scope)!:" subject did not parse as a feat at all and a
+    # breaking change was recommended as a patch (#468 read as 3.13.1).
     BUMP=$(git log $(git describe --tags --abbrev=0 "$BASE_REF").."$BASE_REF" \
           --pretty=%s \
-          | npx conventional-recommended-bump -p angular \
+          | npx conventional-recommended-bump -p conventionalcommits \
           | grep -Eo 'major|minor|patch' \
           | head -n1)
   fi
