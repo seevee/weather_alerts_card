@@ -157,7 +157,10 @@ const PORT = 3742;
       return ids.every(id => document.getElementById(id)?.shadowRoot?.querySelector('.alert-card') !== null);
     }, { timeout: 10000 });
 
-    // Disable animations for deterministic screenshots
+    // Disable animations for deterministic screenshots. This style stops at
+    // the document: it does not reach inside a card's shadow root, where the
+    // chevron and the hover transitions live. Every screenshot() call below
+    // passes animations: 'disabled', which finishes those before the shot.
     await page.addStyleTag({
       content: '*, *::before, *::after { animation: none !important; transition: none !important; }',
     });
@@ -174,7 +177,7 @@ const PORT = 3742;
     }
 
     // Screenshot the wrapper (parent) so the ha-card shadow and page bg are visible
-    await page.locator(`#${cardId}`).locator('xpath=..').screenshot({ path: resolve(ROOT, out), type: 'png' });
+    await page.locator(`#${cardId}`).locator('xpath=..').screenshot({ path: resolve(ROOT, out), type: 'png', animations: 'disabled' });
   }
 
   // ---- Composite images (hero + themes) at 2x DPR for retina sharpness ----
@@ -506,7 +509,7 @@ const PORT = 3742;
         await set.afterRender(compositePage);
       }
 
-      await compositePage.locator(`#${set.canvasId}`).screenshot({ path: resolve(ROOT, out), type: 'png' });
+      await compositePage.locator(`#${set.canvasId}`).screenshot({ path: resolve(ROOT, out), type: 'png', animations: 'disabled' });
 
       // Forum-sized companion (#321). Discourse clamps inline images to 500 px
       // tall and scales the width to match, so the full-card figures above
@@ -545,7 +548,7 @@ const PORT = 3742;
         const cropOut = out.replace(/-(light|dark)\.png$/, '-map-$1.png');
         const displayH = Math.round(560 * clip.height / clip.width);
         console.log(`  ${label} (map)   → ${cropOut}  (560x${displayH} on Discourse)`);
-        await compositePage.screenshot({ path: resolve(ROOT, cropOut), type: 'png', clip });
+        await compositePage.screenshot({ path: resolve(ROOT, cropOut), type: 'png', clip, animations: 'disabled' });
       }
     }
   }
