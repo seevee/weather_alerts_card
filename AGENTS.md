@@ -141,6 +141,12 @@ docker compose -f .docker/docker-compose.yml up
 
 Home Assistant runs at http://localhost:8123. The two built files are volume-mounted read-only at `/config/www/weather-alerts-card.js` and `/config/www/weather-alerts-card-editor.js`. Rebuild on the host and hard-refresh the browser to see changes.
 
+### A dev instance on another machine
+
+The container does not have to run where the code is. For a Home Assistant reached over ssh, `npm run deploy:dev` builds and copies the two files into its `/config/www/` (`scripts/deploy-dev.sh`, rsync). Hard-refresh the browser afterwards, no restart is needed.
+
+It reads `HA_DEV_SSH` (ssh target) and `HA_DEV_CONFIG` (the config directory on that host), plus `HA_DEV_RSYNC_PATH` when that directory is root-owned. The scripts that drive a live instance (`capture-editor.js`, `measure-render-rate.mjs`) take its address from `HA_URL` and default to `http://localhost:8123`. Keep all of these in `.envrc`, which is gitignored: they name one person's machines.
+
 ### First-time dev container setup
 
 After the HA onboarding flow:
