@@ -14,6 +14,7 @@
     "screenshot:update": "npm run build && npm run screenshot",
     "screenshot:hero": "npm run build && npm run screenshot && bash scripts/encode-adaptive-svgs.sh",
     "screenshot:editor": "node scripts/capture-editor.js",
+    "deploy:dev": "npm run build && scripts/deploy-dev.sh",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
