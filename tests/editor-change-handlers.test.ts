@@ -13,6 +13,7 @@ import type { HomeAssistant, WeatherAlertsCardConfig, EntityRegistryDisplayEntry
 
 type EditorInternals = Omit<WeatherAlertsCardEditor, never> & {
   _isEntityMismatch(): boolean;
+  _renderEcccForkNotice(lang: string): unknown;
   _config: WeatherAlertsCardConfig;
   _showPreview: boolean;
   _subscribedDismissalsScope: string;
@@ -226,6 +227,40 @@ describe('_previewChanged', () => {
     editor._previewChanged(checkbox(false));
     expect(editor._showPreview).toBe(false);
     expect(events[0]).not.toHaveProperty('_preview');
+  });
+});
+
+// The HACS environment_canada fork is read until 5.0. The editor is where the
+// person who can change the source will see that.
+describe('_renderEcccForkNotice', () => {
+  const FORK = { state: '1', attributes: { attribution: 'Data provided by Environment Canada', alerts: [] } };
+  const CORE = { state: '1', attributes: { attribution: 'Data provided by Environment Canada', alert_1: 'Wind Warning' } };
+  function notice(editor: EditorInternals, lang = 'en'): string[] {
+    const host = document.createElement('div');
+    render(editor._renderEcccForkNotice(lang), host);
+    return [...host.querySelectorAll('ha-alert[alert-type="warning"]')].map(el => (el.textContent || '').trim());
+  }
+
+  it('warns when the card reads a fork sensor, as entity or among entities', () => {
+    const primary = makeEditor({ entity: 'sensor.fork' }, makeHass({ 'sensor.fork': FORK }));
+    expect(notice(primary.editor)).toHaveLength(1);
+    expect(notice(primary.editor)[0]).toContain('5.0');
+
+    const extra = makeEditor({ entity: 'sensor.core', entities: ['sensor.fork'] }, makeHass({ 'sensor.core': CORE, 'sensor.fork': FORK }));
+    expect(notice(extra.editor)).toHaveLength(1);
+  });
+
+  it('says it in French to a French editor', () => {
+    const { editor } = makeEditor({ entity: 'sensor.fork' }, makeHass({ 'sensor.fork': FORK }));
+    expect(notice(editor, 'fr')[0]).toContain('cessera de le lire');
+  });
+
+  it('stays quiet for the built-in integration, an unknown entity, and no entity', () => {
+    expect(notice(makeEditor({ entity: 'sensor.core' }, makeHass({ 'sensor.core': CORE })).editor)).toEqual([]);
+    expect(notice(makeEditor({ entity: 'sensor.gone' }).editor)).toEqual([]);
+    const none = makeEditor({ device: 'dev-1' });
+    delete (none.editor._config as { entity?: string }).entity;
+    expect(notice(none.editor)).toEqual([]);
   });
 });
 

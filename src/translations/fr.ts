@@ -203,6 +203,7 @@ export const fr: TranslationMap = {
   'editor.preview_hint': 'Apercu de la disposition avec des alertes fictives',
   'editor.preview_nudge': 'Aucune alerte active — activez pour previsualiser la disposition.',
   'editor.entity_warning': 'L\'entite selectionnee ne semble pas contenir de donnees d\'alerte meteo.',
+  'editor.eccc_fork_deprecated': 'Ce capteur provient du fork HACS d\'environment_canada. Weather Alerts Card 5.0 cessera de le lire. Passez à l\'intégration Environnement Canada intégrée à Home Assistant ou à CAP Alerts.',
   'editor.no_entities_hint': 'Aucune entite d\'alerte meteo compatible trouvee. Une integration (ex. NWS Alerts) doit etre installee.',
   'editor.no_entities_hint_link': 'Fournisseurs supportes',
   'editor.feeds': 'Collecte automatique des flux installes',

@@ -157,6 +157,18 @@ export const ECCC_CORE_LISTS: Record<string, string> = {
 };
 
 /**
+ * True for a sensor of the HACS `environment_canada` fork: Environment Canada's
+ * attribution with the alert records in `attributes.alerts`. The built-in
+ * integration never has that attribute (its records come through `get_alerts`).
+ * The fork route is deprecated in 4.0 and goes in 5.0; the editor says so on a
+ * card that still reads one. Pass the entity's own attributes, not the ones
+ * `actionAttributes()` lays fetched records over.
+ */
+export function isEcccForkSensor(attributes: Record<string, unknown>): boolean {
+  return isEnvironmentCanada(attributes['attribution']) && 'alerts' in attributes;
+}
+
+/**
  * The alerts a core ECCC count sensor holds now, as one string that changes
  * when they do, or null when the entity is not such a sensor or holds none.
  * The HACS fork's sensor has `alerts` on it and never matches.

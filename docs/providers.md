@@ -401,6 +401,13 @@ CAP Alerts is still the route to prefer where you can install it:
 
 ### The HACS `environment_canada` fork
 
+::: warning Deprecated in 4.0
+The card reads the fork's sensors until 5.0 and no longer. The built-in
+`environment_canada` integration now gives the card the same alerts, and CAP Alerts
+gives it more. The visual editor shows a notice on a card that still reads a fork
+sensor.
+:::
+
 The fork publishes the alerts as attributes, and the card still reads them
 (`provider: eccc`). It is a stop-gap its own maintainer would rather not keep running
 (see [discussion #3130](https://github.com/orgs/home-assistant/discussions/3130)), and it
