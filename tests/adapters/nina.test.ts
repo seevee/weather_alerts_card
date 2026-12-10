@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { NinaAdapter, isStrippedNinaSlot } from '../../src/adapters/nina';
+import { NinaAdapter, isStrippedNinaSlot, ninaCivilIcon } from '../../src/adapters/nina';
 import { getDisplayHeadline, getWeatherIcon, parseTimestamp } from '../../src/utils';
 
 // Verbatim attributes of an active `binary_sensor` warning slot, contributed by
@@ -250,9 +250,71 @@ describe('NinaAdapter', () => {
       expect(getWeatherIcon(alert.iconHint || alert.event)).toBe(icon);
     });
 
-    it('falls back to the generic icon for a civil-protection message', () => {
-      const [alert] = adapter.parseAlerts(makeWarning({ headline: 'Bombenfund - Evakuierung' }));
+    // The weather dictionary has nothing for a civil-protection message, so
+    // the adapter names the icon itself (#423).
+    it('gives a civil-protection message its own icon, past the weather dictionary', () => {
+      const [alert] = adapter.parseAlerts(makeWarning({ id: 'mow.DE-NW-X-1', headline: 'Bombenfund - Evakuierung' }));
       expect(getWeatherIcon(alert.event)).toBe('mdi:alert-circle-outline');
+      expect(alert.providerIcon).toBe('mdi:bomb');
     });
+
+    it('leaves a relayed DWD weather warning to the weather dictionary', () => {
+      const [alert] = adapter.parseAlerts(makeWarning());
+      expect(alert).not.toHaveProperty('providerIcon');
+    });
+  });
+});
+
+// NINA carries no hazard code through pynina, so the icon is read off the
+// German headline. The headlines here are live MoWaS, LHP and DWD messages
+// from 2026-12-10 where marked, typical ones otherwise.
+describe('ninaCivilIcon', () => {
+  it.each([
+    ['mow', 'Abkochempfehlung wegen einer Verunreinigung des Trinkwassers - Biedenkopf-Dexbach', 'mdi:water-alert'],        // live
+    ['mow', 'Entwarnung: Unterbrechung der Trinkwasserversorgung - Wachenhausen', 'mdi:water-alert'],                      // live
+    ['mow', 'Rauchgase - Unna Afferde Dortmunderstraße', 'mdi:smoke'],                                                      // live
+    ['mow', 'Entwarnung: NOTRUF 112 WIEDER ERREICHBAR - LANDKREISE OBERHAVE, UCKERMARK, BARNIM', 'mdi:phone-alert'],        // live
+    ['mow', 'Entwarnung: Kreisweiter Test der Warnsysteme - Landkreis Heilbronn', 'mdi:alarm-light-outline'],               // live
+    ['lhp', 'Vorwarnung Hochwassergefahr', 'mdi:home-flood'],                                                               // live
+    ['biw', 'Großbrand in einer Lagerhalle', 'mdi:fire'],
+    ['kat', 'Evakuierung des Stadtteils Süd', 'mdi:exit-run'],
+    ['mow', 'Gefahrstoffaustritt nach Betriebsunfall', 'mdi:chemical-weapon'],
+    ['biw', 'Stromausfall im Stadtgebiet', 'mdi:power-plug-off'],
+    ['pol', 'Vermisste Person: Hinweise erbeten', 'mdi:account-search'],
+    ['kat', 'Ausbruch der Geflügelpest - Sperrbezirk eingerichtet', 'mdi:virus-outline'],
+    ['biw', 'Vollsperrung der B27 nach Unfall', 'mdi:traffic-cone'],
+    ['mow', 'Erdbeben der Stärke 4,1', 'mdi:pulse'],
+    ['mow', 'Störfall im kerntechnischen Bereich', 'mdi:radioactive'],
+  ])('%s: %s', (source, headline, icon) => {
+    expect(ninaCivilIcon(`${source}.DE-TEST-1`, headline)).toBe(icon);
+  });
+
+  it('names the nearer hazard when a headline holds two', () => {
+    // Smoke is what reaches the reader; the fire is where it comes from.
+    expect(ninaCivilIcon('mow.x', 'Starke Rauchentwicklung durch Großbrand in Zörnitz')).toBe('mdi:smoke');   // live
+    expect(ninaCivilIcon('mow.x', 'Entwarnung: Gefährdung durch Brandgase - Mausheim')).toBe('mdi:smoke');    // live
+    // A bomb is why the street is cleared.
+    expect(ninaCivilIcon('mow.x', 'Bombenfund - Evakuierung der Innenstadt')).toBe('mdi:bomb');
+  });
+
+  it('does not fire on a keyword inside another word', () => {
+    // "-gasse" is a street, not a gas leak; a protest is not a test.
+    expect(ninaCivilIcon('mow.x', 'Wasserrohrbruch in der Bahnhofgasse')).toBe('mdi:bullhorn-outline');
+    expect(ninaCivilIcon('mow.x', 'Protestaktion auf dem Marktplatz')).toBe('mdi:bullhorn-outline');
+  });
+
+  it('falls back to the source when no keyword matches', () => {
+    expect(ninaCivilIcon('mow.DE-1', 'Information der Kreisverwaltung')).toBe('mdi:bullhorn-outline');
+    expect(ninaCivilIcon('kat.1', 'Hinweis')).toBe('mdi:bullhorn-outline');
+    expect(ninaCivilIcon('biw.1', 'Hinweis')).toBe('mdi:bullhorn-outline');
+    expect(ninaCivilIcon('pol.1', 'Hinweis')).toBe('mdi:police-badge-outline');
+    expect(ninaCivilIcon('lhp.1', 'Lagebericht')).toBe('mdi:home-flood');
+  });
+
+  it('returns nothing for DWD weather, so the weather dictionary decides', () => {
+    expect(ninaCivilIcon('dwd.2.49.0.0.276.0.DWD.PVW.1', 'Amtliche WARNUNG vor STURMBÖEN')).toBeUndefined();
+    expect(ninaCivilIcon('dwd.2.49', 'Amtliche UNWETTERWARNUNG vor STARKEM SCHNEEFALL')).toBeUndefined();
+    expect(ninaCivilIcon('dwd.2.49', 'Amtliche WARNUNG vor HOCHWASSER')).toBeUndefined();
+    expect(ninaCivilIcon('', 'Irgendetwas')).toBeUndefined();
   });
 });

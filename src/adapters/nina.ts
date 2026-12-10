@@ -56,6 +56,60 @@ function buildDescription(description: string, sender: string): string {
   return description ? `${description}\n\n${attribution}` : attribution;
 }
 
+// NINA is more than weather: MoWaS, KATWARN, BIWAPP and the police push
+// civil-protection messages through it (drinking water, smoke, bomb disposal,
+// a dead emergency line), and the card's icon dictionary only knows weather,
+// so every one of them drew the generic alert circle (#423). pynina passes no
+// event code on, so the hazard is read off the German headline. Substring
+// match on the lowercased headline, first hit wins, specific before broad:
+// "Brandgase" is smoke before it is fire, a bomb is a bomb before it is an
+// evacuation. Keywords are long enough not to fire inside other words
+// ("gasaustritt", never "gas": street names end in "-gasse").
+const CIVIL_ICONS: readonly (readonly [readonly string[], string])[] = [
+  [['trinkwasser', 'abkoch', 'leitungswasser', 'wasserversorgung'], 'mdi:water-alert'],
+  [['radioaktiv', 'strahlung', 'kerntechnisch', 'reaktor'], 'mdi:radioactive'],
+  [['bombe', 'kampfmittel', 'blindgänger', 'entschärfung', 'sprengung', 'sprengkörper'], 'mdi:bomb'],
+  [['gefahrstoff', 'schadstoff', 'chemie', 'gasaustritt', 'gasleck', 'gasgeruch', 'ammoniak', 'giftig'], 'mdi:chemical-weapon'],
+  [['rauch', 'brandgas', 'qualm', 'geruchsbelästigung'], 'mdi:smoke'],
+  [['brand', 'feuer'], 'mdi:fire'],
+  [['evakuier', 'räumung'], 'mdi:exit-run'],
+  [['stromausfall', 'stromunterbrechung', 'stromversorgung', 'blackout'], 'mdi:power-plug-off'],
+  [['notruf', 'telefon', 'mobilfunk', 'festnetz'], 'mdi:phone-alert'],
+  [['probealarm', 'probewarnung', 'testwarnung', 'warntag', 'test der warn', 'sirenentest', 'sirenenprobe'], 'mdi:alarm-light-outline'],
+  [['vermisst'], 'mdi:account-search'],
+  [['polizei', 'gefahrenlage', 'amok', 'fahndung', 'bedrohungslage'], 'mdi:police-badge-outline'],
+  [['seuche', 'geflügelpest', 'vogelgrippe', 'schweinepest', 'infektion', 'virus', 'pandemie'], 'mdi:virus-outline'],
+  [['verkehr', 'unfall', 'sperrung', 'gesperrt'], 'mdi:traffic-cone'],
+  [['hochwasser', 'überschwemmung', 'überflutung', 'deich', 'sturmflut'], 'mdi:home-flood'],
+  [['erdbeben'], 'mdi:pulse'],
+];
+
+// What an unmatched message falls back to, by the source in its id
+// ("mow.DE-…", "kat.…", "biw.…", "pol.…", "lhp.…"). A megaphone says
+// "official announcement", which is all the card knows about it. DWD's
+// messages get nothing here: they are weather, and the weather dictionary
+// reads their hazard off the title.
+const SOURCE_ICONS: Readonly<Record<string, string>> = {
+  mow: 'mdi:bullhorn-outline',
+  kat: 'mdi:bullhorn-outline',
+  biw: 'mdi:bullhorn-outline',
+  pol: 'mdi:police-badge-outline',
+  lhp: 'mdi:home-flood',
+};
+
+/** The icon for a NINA message that is not weather, or undefined to let the
+ *  weather dictionary decide. Exported for the tests. */
+export function ninaCivilIcon(id: string, headline: string): string | undefined {
+  // DWD's messages are weather, whatever words they share with this table
+  // ("Hochwasser"): one dictionary per kind of message.
+  if (id.toLowerCase().startsWith('dwd')) return undefined;
+  const text = headline.toLowerCase();
+  for (const [keywords, icon] of CIVIL_ICONS) {
+    if (keywords.some(k => text.includes(k))) return icon;
+  }
+  return SOURCE_ICONS[id.slice(0, 3).toLowerCase()];
+}
+
 export class NinaAdapter implements AlertAdapter {
   provider: AlertProvider = 'nina';
 
@@ -91,6 +145,7 @@ export class NinaAdapter implements AlertAdapter {
     // an open-ended warning lands on endsTs 0 → the card's honest "ongoing".
     const onsetTs = parseTimestamp(str(attributes['start'])) || sentTs;
     const endsTs = parseTimestamp(str(attributes['expires']));
+    const providerIcon = ninaCivilIcon(id, headline);
 
     return [{
       id,
@@ -117,6 +172,7 @@ export class NinaAdapter implements AlertAdapter {
       zones: [],
       eventCode: '',
       provider: 'nina',
+      ...(providerIcon !== undefined && { providerIcon }),
       phase: '',
       // The integration substitutes the literal 'Unknown' when the message
       // carries no severity, so the value is always provider-supplied — never
