@@ -51,6 +51,9 @@ export const cardStyles = css`
 
   :host {
     display: block;
+    /* The narrow rules at the end of this sheet ask for the card's own width,
+       not the viewport's: a sections cell can be 156px on a 1920px screen. */
+    container: wac / inline-size;
   }
 
   /* Public surface-theming API (--wac-* custom properties). Set these from
@@ -352,7 +355,11 @@ export const cardStyles = css`
   }
   .icon-box ha-icon { --mdc-icon-size: calc(26px * var(--wac-scale, 1)); }
 
-  .info-box { flex-grow: 1; }
+  /* min-width: 0 lets the text column shrink below its longest word. Without
+     it the column kept that word's width and the row clipped it at the card's
+     edge, from about 190px down (half a narrow sections column). */
+  .info-box { flex-grow: 1; min-width: 0; }
+  .alert-title, .alert-headline, .area-desc-text { overflow-wrap: break-word; }
 
   .title-row { margin-bottom: 4px; }
   .alert-title {
@@ -422,6 +429,8 @@ export const cardStyles = css`
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .severity-badge {
@@ -478,6 +487,7 @@ export const cardStyles = css`
     font-size: calc(0.85rem * var(--wac-scale, 1));
     color: var(--primary-text-color);
     margin-bottom: 6px;
+    gap: 6px;
   }
 
   .label-left, .label-center, .label-right {
@@ -485,6 +495,11 @@ export const cardStyles = css`
     flex-direction: column;
     justify-content: space-between;
   }
+  /* The two clock times wrap before they push the countdown off its line,
+     and both start right under their label: when one wraps to more lines than
+     the other, time still sits beside time and zone beside zone, with the
+     extra line (a date) at the bottom. */
+  .label-left, .label-right { min-width: 0; justify-content: flex-start; }
 
   .label-sub {
     font-size: calc(0.7rem * var(--wac-scale, 1));
@@ -498,6 +513,11 @@ export const cardStyles = css`
     white-space: nowrap;
   }
   .label-right { text-align: right; }
+  /* Where a clock time may wrap. .ts-clock (time + zone) is an inline block,
+     so the line breaks before the date first and only then inside the block,
+     between time and zone. A .ts-part never breaks. */
+  .ts-clock { display: inline-block; }
+  .ts-part { white-space: nowrap; }
 
   .progress-track {
     height: 8px;
@@ -1712,5 +1732,61 @@ export const cardStyles = css`
     color: var(--warning-color);
     --mdc-icon-size: 16px;
     margin-bottom: 0;
+  }
+
+  /* --- NARROW CARD ---
+     Below 280px (half a sections column at any section width) the full
+     row has no room for 16px gutters, a 44px icon and a 1.15rem title beside
+     each other. Tighten those so whole words and badges still fit, and put the
+     countdown on its own line under the two clock times so the three never
+     share one. The detail pop-up is outside ha-card and keeps its own width. */
+  @container wac (max-width: 280px) {
+    ha-card:not(.compact):not(.timeline) .alert-header-row {
+      padding: 10px 8px 10px 12px;
+      gap: 8px;
+    }
+    ha-card:not(.compact):not(.timeline) .icon-box {
+      width: calc(36px * var(--wac-scale, 1));
+      height: calc(36px * var(--wac-scale, 1));
+    }
+    ha-card:not(.compact):not(.timeline) .icon-box ha-icon {
+      --mdc-icon-size: calc(20px * var(--wac-scale, 1));
+    }
+    ha-card:not(.compact):not(.timeline) .alert-title {
+      font-size: calc(0.95rem * var(--wac-scale, 1));
+    }
+    ha-card .badge {
+      padding: 2px 6px;
+      letter-spacing: 0;
+    }
+    ha-card .progress-section {
+      padding: 0 8px 12px 12px;
+    }
+    ha-card .progress-labels {
+      /* Small enough for a date on both sides: a multi-day alert shows
+         "(12/13/2026)" under each clock time. */
+      font-size: calc(0.75rem * var(--wac-scale, 1));
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: space-between;
+      row-gap: 2px;
+    }
+    /* The date always takes its own line here. Inline, it made its column
+       the wide one and the other column's zone dropped alone, so the two
+       sides broke in different places. */
+    ha-card .ts-date { display: block; }
+    /* Each time column keeps its longest word whole ("(6/16/2025)"). */
+    ha-card .label-left, ha-card .label-right { min-width: min-content; }
+    ha-card .label-center {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      flex-direction: row;
+      justify-content: center;
+      align-items: baseline;
+      gap: 6px;
+    }
+    ha-card .details-summary {
+      padding: 10px 8px 10px 12px;
+    }
   }
 `;

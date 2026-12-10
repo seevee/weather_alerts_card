@@ -25,7 +25,7 @@ in the old Android WebViews some wall panels still ship
 
 | File | Purpose |
 |------|---------|
-| `src/weather-alerts-card.ts` | The main card class. Implements the HA card contract (`setConfig()`, `hass`, `getCardSize()`, `getStubConfig()`, `window.customCards`) and wraps output in `<ha-card>` |
+| `src/weather-alerts-card.ts` | The main card class. Implements the HA card contract (`setConfig()`, `hass`, `getCardSize()`, `getGridOptions()`, `getStubConfig()`, `window.customCards`) and wraps output in `<ha-card>` |
 | `src/weather-alerts-card-editor.ts` | The visual configuration editor |
 | `src/types.ts` | `WeatherAlert` (normalized), `WeatherAlertsCardConfig`, `AlertAdapter`, raw provider shapes |
 | `src/adapters/index.ts` | Adapter registry and auto-detection — exports `getAdapter(provider, attributes)` |

@@ -14,6 +14,7 @@ interface CardInternals extends HTMLElement {
   shadowRoot: ShadowRoot | null;
   remove(): void;
   getCardSize(): number;
+  getGridOptions(): { columns?: number | 'full'; rows?: number | 'auto'; min_columns?: number };
   updateComplete: Promise<void>;
   _detailPopupAlertId: string | null;
 }
@@ -378,6 +379,57 @@ describe('timeline structure', () => {
       expect(card.getCardSize()).toBe(1 + Math.ceil((4 * 36) / 50));
     } finally {
       cleanup();
+    }
+  });
+});
+
+describe('sections view sizing', () => {
+  it('keeps the default size and stops the card at a width it can render', async () => {
+    const { card, cleanup } = await mountCard(BASE, phasedHass());
+    try {
+      // The timeline needs room for a lane beside its 140px gutter.
+      expect(card.getGridOptions()).toEqual({ columns: 12, rows: 'auto', min_columns: 9 });
+      for (const layout of ['default', 'compact'] as const) {
+        card.setConfig({ ...BASE, layout });
+        expect(card.getGridOptions()).toEqual({ columns: 12, rows: 'auto', min_columns: 6 });
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
+  // Six columns of the narrowest section (320px) is 156px. The full row used
+  // to keep its longest word's width there and lose the rest to the card edge.
+  // The multi-day watch is the widest case: a date under both clock times.
+  it('keeps every part of a full row inside a 156px card', async () => {
+    const hass = phasedHass();
+    const alerts = (hass.states['sensor.nws_alerts'].attributes as { Alerts: Record<string, unknown>[] }).Alerts;
+    alerts[1] = { ...alerts[1], Event: 'Thunderstorm Compliments Warning', Certainty: 'Observed', AreasAffected: 'Pleasantville; Sunnyside' };
+    const slot = document.createElement('div');
+    slot.style.width = '156px';
+    document.body.appendChild(slot);
+    const card = document.createElement('weather-alerts-card') as unknown as CardInternals;
+    card.setConfig({ ...BASE, layout: 'default' });
+    card.hass = hass;
+    slot.appendChild(card);
+    try {
+      await card.updateComplete;
+      await settle();
+      const edge = card.getBoundingClientRect().right + 1;
+      const spill = [...root(card).querySelectorAll<HTMLElement>('ha-card *')]
+        .filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > edge)
+        .map(el => el.className);
+      expect(spill).toEqual([]);
+      // A clock time or a date never splits: each piece is one line tall.
+      const parts = [...root(card).querySelectorAll<HTMLElement>('.ts-part')];
+      expect(parts.length).toBeGreaterThan(0);
+      for (const part of parts) expect(part.getClientRects().length, part.textContent ?? '').toBe(1);
+      // Words stay whole: the title wraps between them, never inside one.
+      const title = [...root(card).querySelectorAll<HTMLElement>('.alert-title')]
+        .find(el => el.textContent === 'Thunderstorm Compliments Warning')!;
+      expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+    } finally {
+      slot.remove();
     }
   });
 });

@@ -262,6 +262,14 @@ The now marker carries progress here, so `progressFill` and `progressStyle` do n
 lane order as in the other layouts; `onset` reads best. The marker advances once a
 minute on its own, independent of entity updates.
 
+### Width on a sections dashboard
+
+On a sections view the card takes a full section by default and is as tall as its
+alerts. It can be resized down to half a section (6 of 12 columns), or three quarters
+(9 columns) with `layout: timeline`, which needs the room for its lanes. Below 280px
+wide the full layout tightens its spacing and moves the countdown under the start and
+end times, so half of a narrow section still shows whole words and badges.
+
 ## The detail panel
 
 | Option | Default | Description |

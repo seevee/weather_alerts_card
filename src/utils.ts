@@ -639,15 +639,26 @@ function formatTime(d: Date, locale: HaLocale | undefined, hour: '2-digit' | 'nu
   return cachedDateTimeFormat(fmt.locale, opts).format(d);
 }
 
-export function formatProgressTimestamp(ts: number, locale?: HaLocale, lang = 'en', nowTs?: number): string {
-  if (ts <= 0) return t('progress.na', lang);
+/** A progress timestamp as the pieces it may wrap between: the clock time,
+ *  the zone abbreviation, and the date in brackets when it is not today. `tz`
+ *  and `date` are empty when absent; with no timestamp `time` is the "N/A"
+ *  text and the rest is empty. */
+export interface ProgressTimestampParts { time: string; tz: string; date: string }
+
+export function progressTimestampParts(ts: number, locale?: HaLocale, lang = 'en', nowTs?: number): ProgressTimestampParts {
+  if (ts <= 0) return { time: t('progress.na', lang), tz: '', date: '' };
   const d = new Date(ts * 1000);
   const now = nowTs !== undefined ? new Date(nowTs * 1000) : new Date();
-  const tzAbbr = getTzAbbr(d, locale);
-  const time = formatTime(d, locale, '2-digit');
-  const timeWithTz = tzAbbr ? `${time} ${tzAbbr}` : time;
-  if (isSameDay(d, now, locale?.timeZone)) return timeWithTz;
-  return `${timeWithTz} (${formatDate(d, locale)})`;
+  return {
+    time: formatTime(d, locale, '2-digit'),
+    tz: getTzAbbr(d, locale),
+    date: isSameDay(d, now, locale?.timeZone) ? '' : `(${formatDate(d, locale)})`,
+  };
+}
+
+export function formatProgressTimestamp(ts: number, locale?: HaLocale, lang = 'en', nowTs?: number): string {
+  const { time, tz, date } = progressTimestampParts(ts, locale, lang, nowTs);
+  return [time, tz, date].filter(Boolean).join(' ');
 }
 
 export function formatLocalTimestamp(ts: number, locale?: HaLocale, lang = 'en'): string {

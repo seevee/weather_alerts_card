@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  progressTimestampParts,
+  formatProgressTimestamp,
   getWeatherIcon,
   getCertaintyIcon,
   getNwsEventColor,
@@ -1957,5 +1959,32 @@ describe('computeTimelineTicks', () => {
     const win = computeTimelineWindow([], '6h', now);
     expect(computeTimelineTicks(win, 'Not/AZone').length).toBeGreaterThan(0);
     expect(computeTimelineTicks({ startTs: now, endTs: now, nowTs: now, nowPct: 0 })).toEqual([]);
+  });
+});
+
+describe('progressTimestampParts', () => {
+  const locale = { language: 'en', timeZone: 'America/Denver', time_format: '12', date_format: 'MDY' } as const;
+  const now = Date.UTC(2025, 5, 15, 20, 0, 0) / 1000;
+
+  it('splits a same-day time into clock and zone, with no date', () => {
+    const p = progressTimestampParts(now + 3600, locale, 'en', now);
+    expect(p.time).toMatch(/^03:00\sPM$/);
+    expect(p.tz).toBe('MDT');
+    expect(p.date).toBe('');
+  });
+
+  it('adds the bracketed date on another day', () => {
+    expect(progressTimestampParts(now + 86400, locale, 'en', now).date).toBe('(6/16/2025)');
+  });
+
+  it('has no zone without a time zone, and only the N/A text without a time', () => {
+    expect(progressTimestampParts(now, { language: 'en', time_format: '12' }, 'en', now).tz).toBe('');
+    expect(progressTimestampParts(0, locale, 'en', now)).toEqual({ time: 'N/A', tz: '', date: '' });
+  });
+
+  it('joins to the single string the timeline tooltip uses', () => {
+    const p = progressTimestampParts(now + 86400, locale, 'en', now);
+    expect(formatProgressTimestamp(now + 86400, locale, 'en', now)).toBe(`${p.time} ${p.tz} ${p.date}`);
+    expect(formatProgressTimestamp(0, locale, 'en', now)).toBe('N/A');
   });
 });
