@@ -558,7 +558,7 @@ The card auto-detects the provider from entity attributes. Any integration that 
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
 | CAP Alerts | Multi-region: NWS, ECCC, MeteoAlarm, BBK / NINA, Australia (NSW, QLD, WA, TAS), GeoSphere Austria, U.S. tsunami centers, GDACS, and WMO | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) — one sensor per active alert; pair with `device:` for auto-discovery. Its WMO provider reads about 100 national weather services that have no dedicated integration |
 
-> **Note on ECCC.** For Environment and Climate Change Canada alerts, [CAP Alerts](https://github.com/seevee/cap_alerts) with its ECCC provider is the recommended source: it reads the fuller NAAD feed and carries the alert polygons. From card 3.10 the built-in `environment_canada` integration works as well, with no extra setup. See [Canada: ECCC via CAP Alerts](#canada-eccc-via-cap-alerts) below.
+> **Note on ECCC.** For Environment and Climate Change Canada alerts, [CAP Alerts](https://github.com/seevee/cap_alerts) with its ECCC provider is the recommended source: it reads the fuller NAAD feed and carries the alert polygons. From card 3.10 the built-in `environment_canada` integration works as well, with no extra setup. The HACS `environment_canada` fork is deprecated in 4.0: the card reads it until 5.0 and no longer. See [Canada: ECCC via CAP Alerts](#canada-eccc-via-cap-alerts) below.
 
 ### Canada: ECCC via CAP Alerts
 

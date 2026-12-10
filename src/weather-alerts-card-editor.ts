@@ -5,6 +5,7 @@ import type { Connection } from 'home-assistant-js-websocket';
 import { HomeAssistant, WeatherAlertsCardConfig, EntityRegistryDisplayEntry, DecoPhase, ProgressDecoration, IconBorderStyle, ProgressStyleConfig, IconBorderStyleConfig, ActionConfig, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
 import { BESPOKE_LABELS, DETAIL_SECTIONS, FIELDS, PANELS, PANEL_LABELS, Panel, SELECTS, STYLING_KEYS, TOGGLES, SelectKey, SimpleKey, SimpleValue, ToggleKey, changedKeys, effectiveValue, isChanged, isOn, shortLabel, withKey } from './editor-fields';
 import { canHandleAny, ENTITY_NAME_PATTERNS, getAdapter, knownFeedSources, pointCapableProviders } from './adapters';
+import { isEcccForkSensor } from './adapters/eccc';
 import { actionAttributes } from './action-details';
 import { LengthUnit, displayToKm, kmToDisplay, normalizeColorConfig, toLengthUnit } from './utils';
 import { configuredDevices, deviceEntityIds, resolveDeviceAlertEntities, subscribeEntityRegistry } from './registry';
@@ -293,6 +294,19 @@ export class WeatherAlertsCardEditor extends LitElement {
     if (!stateObj) return false;
     if (ENTITY_NAME_PATTERNS.some(p => p.test(entity))) return false;
     return !canHandleAny(stateObj.attributes);
+  }
+
+  // The HACS environment_canada fork is read until 5.0 and no longer. Say so
+  // here, where the person who can change the card's source is looking: a
+  // notice on the card's face would land on a wall tablet nobody edits from.
+  private _renderEcccForkNotice(lang: string): TemplateResult | typeof nothing {
+    const ids = [this._config?.entity, ...(this._config?.entities ?? [])];
+    const fork = ids.some(id => {
+      const stateObj = id ? this.hass?.states[id] : undefined;
+      return !!stateObj && isEcccForkSensor(stateObj.attributes);
+    });
+    if (!fork) return nothing;
+    return html`<ha-alert alert-type="warning">${t('editor.eccc_fork_deprecated', lang)}</ha-alert>`;
   }
 
   private _renderEntityWarning(lang: string): TemplateResult | typeof nothing {
@@ -991,6 +1005,7 @@ export class WeatherAlertsCardEditor extends LitElement {
         @value-changed=${this._entityChanged}
       ></ha-selector>
       ${this._renderEntityWarning(lang)}
+      ${this._renderEcccForkNotice(lang)}
       ${this._renderNoEntitiesHint(lang)}
 
       <ha-selector

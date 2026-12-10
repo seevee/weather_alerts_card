@@ -208,6 +208,7 @@ export const en: TranslationMap = {
   'editor.preview_hint': 'Preview card layout with sample alerts',
   'editor.preview_nudge': 'No active alerts — enable to preview the card layout.',
   'editor.entity_warning': 'Selected entity does not appear to contain weather alert data.',
+  'editor.eccc_fork_deprecated': 'This sensor comes from the HACS environment_canada fork. Weather Alerts Card 5.0 will stop reading it. Switch to Home Assistant\'s built-in Environment Canada integration or to CAP Alerts.',
   'editor.no_entities_hint': 'No supported weather alert entities found. A provider integration (e.g. NWS Alerts) must be installed first.',
   'editor.no_entities_hint_link': 'Supported providers',
   'editor.feeds': 'Auto-collect from installed feeds',

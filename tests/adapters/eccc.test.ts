@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EcccAdapter } from '../../src/adapters/eccc';
+import { EcccAdapter, isEcccForkSensor } from '../../src/adapters/eccc';
 
 const SAMPLE_TEXT = `What: Rain, at times heavy.
 
@@ -446,5 +446,22 @@ describe('EcccAdapter', () => {
       expect(a.colorHint).toBe('#656565');
       expect(a.severityBadgeLabel).toBeUndefined();
     });
+  });
+});
+
+// The fork route is deprecated in 4.0. The editor's notice hangs on this check.
+describe('isEcccForkSensor', () => {
+  it('is true for Environment Canada attribution with the records in `alerts`', () => {
+    expect(isEcccForkSensor({ attribution: 'Data provided by Environment Canada', alerts: [] })).toBe(true);
+    expect(isEcccForkSensor({ attribution: 'Données fournies par Environnement Canada', alerts: [{ title: 'x' }] })).toBe(true);
+  });
+
+  it('is false for the built-in integration, whose sensors carry no `alerts`', () => {
+    expect(isEcccForkSensor({ attribution: 'Data provided by Environment Canada', alert_1: 'Wind Warning' })).toBe(false);
+  });
+
+  it('is false for another integration that happens to have an `alerts` list', () => {
+    expect(isEcccForkSensor({ attribution: 'Data provided by Microsoft', alerts: [] })).toBe(false);
+    expect(isEcccForkSensor({ alerts: [] })).toBe(false);
   });
 });
