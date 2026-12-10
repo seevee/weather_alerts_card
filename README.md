@@ -60,15 +60,20 @@ work as expected.
 | `--wac-card-background` | `var(--ha-card-background, var(--card-background-color))` | Outer card wrapper fill |
 | `--wac-card-overflow` | `hidden` | Whether the frame clips the rows to its rounded corners. `visible` for a look where rows cast shadows or sit on a transparent wrapper |
 | `--wac-alert-background` | `transparent` | Per-alert fill (reveals the outer surface) |
-| `--wac-alert-border-radius` | `0px` | Per-alert corner radius |
+| `--wac-alert-border-radius` | `0px` (`8px` on timeline rows, where it rounds the hover highlight) | Per-alert corner radius |
 | `--wac-alert-border` | `none` | Per-alert border |
 | `--wac-alert-shadow` | `none` | Per-alert shadow |
 | `--wac-alert-gap` | `0px` | Vertical gap between alerts. Give it a unit (`0px`, not `0`) |
 | `--wac-alert-divider` | `1px solid var(--divider-color)` while the gap is `0px`, else none | Line between two alerts |
 | `--wac-alert-severity-outline` | `0px` | Width of a severity-colored ring around severe and extreme alerts |
-| `--wac-progress-fill-color` | `var(--wac-progress-fg)` | Wash color for `progressFill: background` (inherits the severity color + contrast boost) |
+| `--wac-progress-fill-color` | the alert's progress color | Wash color for `progressFill: background` (inherits the severity color + contrast boost) |
 | `--wac-progress-fill-opacity` | `0.10` (light) / `0.14` (dark) | Wash strength — kept low so alert text stays legible |
 | `--wac-progress-fill-expired-opacity` | `0.06` | Dimmer wash for expired rows |
+| `--wac-surface` | `var(--card-background-color)` | An opaque copy of the card color, for the parts that must cover what is under them: the provider tag on an alert's icon and the reference marker on the mini-map. Set it when the card color is translucent or the card sits on something else |
+| `--wac-focus-ring` | `var(--primary-color)` | Keyboard focus outline on a tappable row. Set in a theme, it also reaches the detail pop-up's close button, which sits outside `ha-card` |
+
+Only the tokens in this table are supported. The stylesheet uses other `--wac-*` names
+for its own plumbing; those are not settable from outside and change without notice.
 
 [![A translucent-surface card and a pill/chip card, built from the --wac-* tokens](https://raw.githubusercontent.com/seevee/weather_alerts_card/main/img/surface-theming-adaptive.svg)](https://raw.githubusercontent.com/seevee/weather_alerts_card/main/img/surface-theming-light.webp)
 
