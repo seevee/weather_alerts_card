@@ -237,11 +237,11 @@ tap_action:
 type: custom:bubble-card
 card_type: pop-up
 hash: '#weather-alerts'
-card:
-  type: custom:weather-alerts-card
-  entity: sensor.nws_alerts_alerts
-  provider: nws
-  expandDetails: true
+cards:
+  - type: custom:weather-alerts-card
+    entity: sensor.nws_alerts_alerts
+    provider: nws
+    expandDetails: true
 ```
 
 To open a `browser_mod`-style pop-up instead, use
