@@ -1788,5 +1788,27 @@ export const cardStyles = css`
     ha-card .details-summary {
       padding: 10px 8px 10px 12px;
     }
+
+    /* Compact: the countdown moves under the title, as the timeline's gutter
+       stacks them. Side by side at half a section the countdown kept its
+       width and the title was left two letters. The icon, chevron and dismiss
+       button span both lines; the last two take a column only when present. */
+    ha-card.compact .alert-header-row.compact-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0 8px;
+      padding: 6px 8px 6px 12px;
+    }
+    ha-card.compact .compact-row > .icon-box,
+    ha-card.compact .compact-row > .compact-chevron,
+    ha-card.compact .compact-row > .dismiss-button {
+      grid-row: 1 / span 2;
+    }
+    ha-card.compact .compact-row > .alert-title { grid-area: 1 / 2; }
+    ha-card.compact .compact-row > .compact-time { grid-area: 2 / 2; }
+    /* Chevron and dismiss glyphs each sit in a box wider than they are, so a
+       full column gap between them read as a hole. Pull the button in; its
+       24px target is unchanged. */
+    ha-card.compact .compact-row > .dismiss-button { margin-left: -6px; }
   }
 `;
