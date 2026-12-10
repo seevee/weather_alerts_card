@@ -34,12 +34,15 @@ tap_action:
 type: custom:bubble-card
 card_type: pop-up
 hash: '#weather-alerts'
-card:
-  type: custom:weather-alerts-card
-  entity: sensor.nws_alerts_alerts
-  provider: nws
-  expandDetails: true
+cards:
+  - type: custom:weather-alerts-card
+    entity: sensor.nws_alerts_alerts
+    provider: nws
+    expandDetails: true
 ```
+
+The `cards` list is Bubble Card's standalone pop-up format and needs Bubble Card 3.2.0
+or newer.
 
 ## Two things to know before wiring this up
 
