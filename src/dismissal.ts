@@ -61,7 +61,13 @@ export interface ScopeConfig {
 export function configuredScopeTokens(config: ScopeConfig | undefined): string[] {
   if (!config) return [];
   const tokens: string[] = [];
-  if (config.entity) tokens.push(config.entity);
+  // YAML may give `entities` with no `entity`. The card's setConfig back-fills
+  // `entity` from entities[0], so the config it hashes names that id twice;
+  // the editor holds the config as written. The same rule is applied here so
+  // both land on one scope. De-duplicating would be tidier, and would move the
+  // scope of every such card and orphan the dismissals stored under it.
+  const primary = config.entity || config.entities?.[0];
+  if (primary) tokens.push(primary);
   if (config.entities) {
     for (const id of config.entities) {
       if (id) tokens.push(id);

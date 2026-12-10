@@ -131,19 +131,28 @@ describe('configuredScopeTokens', () => {
     expect(scopeHashForConfig({ entity: '', sources: ['inmet'] })).toBe(scopeHashForConfig({ sources: ['inmet'] }));
   });
 
-  // KNOWN DIVERGENCE, pinned so nobody changes it by accident. For YAML with
-  // entities and no entity, the card back-fills entity from entities[0]
-  // (setConfig) and so hashes that id twice; the editor hashes the config as
-  // written. Tokens are sorted but not de-duplicated, so the two scopes
-  // differ and the editor's restore-all reads the wrong key for such a card.
-  // The editor never writes this shape, only hand-written YAML has it.
-  // De-duplicating here, or dropping the back-fill, moves the card's scope
-  // and orphans those users' dismissals: that needs its own decision.
-  it('does not de-duplicate tokens, so a back-filled entity forks the scope', () => {
+  // YAML with `entities` and no `entity`. The card back-fills `entity` from
+  // entities[0] (setConfig) and has always hashed that id twice; the editor
+  // holds the config as written. Until 4.0 the two hashed differently, so the
+  // editor's restore-all read the wrong key for such a card. The helper now
+  // applies the card's rule itself.
+  it('gives an entities-only config the scope the card has always used for it', () => {
     const asWritten = { entities: ['sensor.a', 'sensor.b'] };
     const asTheCardHoldsIt = { entity: 'sensor.a', entities: ['sensor.a', 'sensor.b'] };
-    expect(configuredScopeTokens(asTheCardHoldsIt)).toEqual(['sensor.a', 'sensor.a', 'sensor.b']);
-    expect(scopeHashForConfig(asTheCardHoldsIt)).not.toBe(scopeHashForConfig(asWritten));
+    expect(configuredScopeTokens(asWritten)).toEqual(['sensor.a', 'sensor.a', 'sensor.b']);
+    expect(scopeHashForConfig(asWritten)).toBe(scopeHashForConfig(asTheCardHoldsIt));
+    // The card's key must not move: dismissals are stored under it. This is
+    // the hash every release since multi-entity support has produced.
+    expect(scopeHashForConfig(asTheCardHoldsIt)).toBe(computeScopeHash('sensor.a', ['sensor.a', 'sensor.b']));
+    // Not de-duplicated: that would be a different key.
+    expect(scopeHashForConfig(asWritten)).not.toBe(computeScopeHash('sensor.a', ['sensor.b']));
+  });
+
+  it('back-fills only from the first entity, as setConfig does', () => {
+    // An empty first entry gives no primary, on the card and here alike.
+    expect(configuredScopeTokens({ entities: ['', 'sensor.b'] })).toEqual(['sensor.b']);
+    // An explicit entity is never replaced.
+    expect(configuredScopeTokens({ entity: 'sensor.x', entities: ['sensor.a'] })).toEqual(['sensor.x', 'sensor.a']);
   });
 
   it('emits one token per device, sorted, so YAML order does not fork the scope', () => {

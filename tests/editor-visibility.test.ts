@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { WeatherAlertsCardEditor } from '../src/weather-alerts-card-editor';
+import '../src/weather-alerts-card';
 import type { WeatherAlertsCardConfig } from '../src/types';
 import { saveDismissals, scopeHashForConfig } from '../src/dismissal';
 
@@ -274,5 +275,26 @@ describe('editor dismissal scope (device-mode CAP)', () => {
     editor._config = config;
     // Before the fix this was 0 (empty scope) and the restore-all UI never showed.
     expect(editor._getDismissedCount()).toBe(2);
+  });
+
+  // Hand-written YAML: `entities` and no `entity`. The card back-fills
+  // `entity` in setConfig, the editor keeps the config as written, and until
+  // 4.0 the two derived different scopes.
+  it('reads the scope a real card writes under for an entities-only config', () => {
+    const yaml: WeatherAlertsCardConfig = { type: 'custom:weather-alerts-card', entities: ['sensor.a', 'sensor.b'] };
+    const card = document.createElement('weather-alerts-card') as unknown as {
+      setConfig(config: WeatherAlertsCardConfig): void;
+      _scopeHash: string;
+    };
+    card.setConfig({ ...yaml, entities: [...yaml.entities!] });
+    const editor = makeEditor();
+    editor._config = yaml;
+    expect(card._scopeHash).not.toBe('');
+    expect(editor._currentScopeHash()).toBe(card._scopeHash);
+
+    // And restore-all finds what the card dismissed.
+    const fresh = Math.floor(Date.now() / 1000);
+    saveDismissals(card._scopeHash, new Map([['a', { sig: 's1', dismissedAt: fresh, lastSeenAt: fresh }]]));
+    expect(editor._getDismissedCount()).toBe(1);
   });
 });
