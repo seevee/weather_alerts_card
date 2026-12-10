@@ -307,7 +307,7 @@ Then click the Download button, and click Reload when prompted.
 | `iconBorderStyle` | see below | Per-phase icon-ring border style. An object with optional `preparation` / `active` / `ongoing` keys, each `'dashed'` \| `'solid'`. Defaults reproduce the current look: `preparation: dashed`, `active: solid`, `ongoing: solid` (`expired` is a fixed dimmed solid ring and is not configurable). |
 | `showDetails` | `true` | Show the expandable detail panel (hides entire "Read Details" section when `false`) |
 | `expandDetails` | `false` | Always show details inline without a toggle (ideal for wall-mounted displays) |
-| `showProvider` | `false` | Show the provider as a tag on the alert's icon (e.g., NWS). An alert that two providers carried names the kept one and counts the other: `DWD+1` |
+| `showProvider` | *(with more than one provider)* | Show the provider as a tag on the alert's icon (e.g., NWS). Left unset, the tag appears once the alerts on screen come from more than one provider; `true` always shows it, `false` never does. An alert that two providers carried names the kept one and counts the other: `DWD+1` |
 | `showMetadata` | `true` | Show issued/onset/expires/area grid in detail panel. Point-incident alerts (NSW RFS, CAP Alerts point feeds) also get a distance row (from HA home, or `myLocationEntity`), in km or miles per your unit system |
 | `showDescription` | `true` | Show description text in detail panel |
 | `showInstructions` | `true` | Show instructions text in detail panel |

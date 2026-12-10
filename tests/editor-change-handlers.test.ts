@@ -14,6 +14,7 @@ import type { HomeAssistant, WeatherAlertsCardConfig, EntityRegistryDisplayEntry
 type EditorInternals = Omit<WeatherAlertsCardEditor, never> & {
   _isEntityMismatch(): boolean;
   _renderEcccForkNotice(lang: string): unknown;
+  _renderShowProvider(lang: string): unknown;
   _config: WeatherAlertsCardConfig;
   _showPreview: boolean;
   _subscribedDismissalsScope: string;
@@ -227,6 +228,59 @@ describe('_previewChanged', () => {
     editor._previewChanged(checkbox(false));
     expect(editor._showPreview).toBe(false);
     expect(events[0]).not.toHaveProperty('_preview');
+  });
+});
+
+// showProvider has three states (absent, true, false), so it is a menu and
+// not a switch: a switch could never write an explicit false.
+describe('_renderShowProvider', () => {
+  function menu(editor: EditorInternals) {
+    const host = document.createElement('div');
+    render(editor._renderShowProvider('en'), host);
+    const select = host.querySelector('ha-select') as HTMLElement & { value: string };
+    return {
+      value: select.value,
+      options: [...host.querySelectorAll('ha-dropdown-item')].map(el => `${el.getAttribute('value')}:${(el.textContent || '').trim()}`),
+      changed: !!host.querySelector('.field.changed'),
+      pick: (value: string) => select.dispatchEvent(new CustomEvent('selected', { detail: { value } })),
+    };
+  }
+
+  it('reads absent as auto, true as always, false as never', () => {
+    expect(menu(makeEditor().editor).value).toBe('auto');
+    expect(menu(makeEditor({ showProvider: true }).editor).value).toBe('always');
+    expect(menu(makeEditor({ showProvider: false }).editor).value).toBe('never');
+  });
+
+  it('offers the three choices and marks auto as the default', () => {
+    expect(menu(makeEditor().editor).options).toEqual([
+      'auto:With more than one provider (default)', 'always:Always', 'never:Never',
+    ]);
+  });
+
+  it('writes true and false, and deletes the key for auto', () => {
+    const on = makeEditor();
+    menu(on.editor).pick('always');
+    expect(on.events[0].showProvider).toBe(true);
+
+    const off = makeEditor();
+    menu(off.editor).pick('never');
+    expect(off.events[0].showProvider).toBe(false);
+
+    const back = makeEditor({ showProvider: false });
+    menu(back.editor).pick('auto');
+    expect(back.events[0]).not.toHaveProperty('showProvider');
+  });
+
+  it('fires nothing when the current choice is picked again', () => {
+    const { editor, events } = makeEditor({ showProvider: true });
+    menu(editor).pick('always');
+    expect(events).toHaveLength(0);
+  });
+
+  it('counts as changed whenever the key is present', () => {
+    expect(menu(makeEditor().editor).changed).toBe(false);
+    expect(menu(makeEditor({ showProvider: false }).editor).changed).toBe(true);
   });
 });
 

@@ -198,7 +198,7 @@ export interface WeatherAlertsCardConfig {
   geometryStyle?: 'shape' | 'map'; // undefined/'shape': bare polygon outline (offline); 'map': OSM raster-tile basemap behind the polygon (opt-in, fetches tiles, online). Only applies when showGeometry is on.
   geometryTileUrl?: string;  // undefined: Home Assistant's own map_tiles proxy (OSM, core 2026.9+; dark themes invert the tiles like HA's map); override slippy-map template ({z}/{x}/{y}[/{s}]) for self-hosted/keyed/privacy sources — rendered as-is, no inversion. Only applies when geometryStyle: 'map'.
   geometryTileAttribution?: string; // undefined: '© OpenStreetMap contributors' for the default, '© OpenStreetMap' for an override; set to credit a custom geometryTileUrl provider. Only applies when geometryStyle: 'map'.
-  showProvider?: boolean;    // undefined/false: hide provider hint; true: show provider label above title
+  showProvider?: boolean;    // undefined: show the provider (a tag on the icon) once the alerts on screen come from more than one; true: always; false: never
   showSourceLink?: boolean;  // undefined/true: show "Open Source" link; false: hide link (kiosk mode)
   timezone?: 'server' | 'browser';  // undefined/'server': HA server tz; 'browser': client tz
   reformatText?: boolean;    // undefined/true: strip hard line wraps from alert text; false: preserve raw formatting

@@ -87,8 +87,8 @@ function renderControls(editor: EditorInternals): Control[] {
 }
 
 describe('registry shape', () => {
-  it('holds 18 toggles and 14 selects with unique keys', () => {
-    expect(TOGGLE_FIELDS).toHaveLength(18);
+  it('holds 17 toggles and 14 selects with unique keys', () => {
+    expect(TOGGLE_FIELDS).toHaveLength(17);
     expect(SELECT_FIELDS).toHaveLength(14);
     expect(new Set(ALL.map(f => f.key)).size).toBe(ALL.length);
     expect(Object.keys(FIELDS)).toHaveLength(ALL.length);
@@ -153,13 +153,13 @@ describe('withKey', () => {
   });
 
   it('reads a toggle as on only when the effective value equals `on`', () => {
-    const field = FIELDS.showProvider;
+    const field = FIELDS.showMyLocation;
     expect(field.kind).toBe('toggle');
     if (field.kind !== 'toggle') return;
     expect(isOn(base(), field)).toBe(false);
-    expect(isOn(base({ showProvider: true }), field)).toBe(true);
-    expect(isOn(base({ showProvider: false }), field)).toBe(false);
-    expect(withKey(base({ showProvider: true }), 'showProvider', false)).toEqual(base());
+    expect(isOn(base({ showMyLocation: true }), field)).toBe(true);
+    expect(isOn(base({ showMyLocation: false }), field)).toBe(false);
+    expect(withKey(base({ showMyLocation: true }), 'showMyLocation', false)).toEqual(base());
   });
 
   it('offers layout as a three-way select whose default sentinel deletes the key', () => {

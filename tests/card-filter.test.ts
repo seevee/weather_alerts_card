@@ -576,7 +576,7 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
     cleanup();
   });
 
-  it('names every source in full in the expanded details, and only with showProvider on', async () => {
+  it('names every source in full in the expanded details, and not with showProvider off', async () => {
     const base = { type: 'custom:weather-alerts-card', entity: 'sensor.dwd_current', entities: ['binary_sensor.nina_warning_1'] };
     const sourceRow = async (card: CardInternals): Promise<string | undefined> => {
       const root = (card as unknown as { shadowRoot: ShadowRoot }).shadowRoot;
@@ -587,9 +587,50 @@ describe('provider label on a cross-provider duplicate (#234)', () => {
     const on = await mountCard({ ...base, showProvider: true }, hass);
     expect(await sourceRow(on.card)).toBe('DWD + NINA');
     on.cleanup();
-    const off = await mountCard(base, hass);
+    const off = await mountCard({ ...base, showProvider: false }, hass);
     expect(await sourceRow(off.card)).toBeUndefined();
     off.cleanup();
+    // Left unset, a row two providers were merged into shows its sources too.
+    const auto = await mountCard(base, hass);
+    expect(await sourceRow(auto.card)).toBe('DWD + NINA');
+    auto.cleanup();
+  });
+
+  // showProvider left unset: the provider is shown once the alerts on screen
+  // come from more than one. Until 4.0 unset meant never.
+  describe('showProvider left unset', () => {
+    const DWD = 'sensor.dwd_current';
+    const NINA = 'binary_sensor.nina_warning_1';
+    const cfg = (extra: Record<string, unknown>) => ({ type: 'custom:weather-alerts-card', entity: DWD, ...extra });
+
+    it('shows no tag while every alert comes from one provider', async () => {
+      const { card, cleanup } = await mountCard(cfg({}), hass);
+      expect(alertTitles(card).length).toBeGreaterThan(0);
+      expect(hints(card)).toEqual([]);
+      cleanup();
+    });
+
+    it('tags every alert once two providers are on screen', async () => {
+      const { card, cleanup } = await mountCard(cfg({ entities: [NINA], deduplicate: false }), hass);
+      expect(hints(card)).toEqual(['DWD', 'NINA']);
+      cleanup();
+    });
+
+    it('counts a row merged from two providers as two', async () => {
+      const { card, cleanup } = await mountCard(cfg({ entities: [NINA] }), hass);
+      expect(alertTitles(card)).toHaveLength(1);
+      expect(hints(card)).toEqual(['DWD+1']);
+      cleanup();
+    });
+
+    it('is overruled by an explicit value, either way', async () => {
+      const never = await mountCard(cfg({ entities: [NINA], deduplicate: false, showProvider: false }), hass);
+      expect(hints(never.card)).toEqual([]);
+      never.cleanup();
+      const always = await mountCard(cfg({ showProvider: true }), hass);
+      expect(hints(always.card)).toEqual(['DWD']);
+      always.cleanup();
+    });
   });
 
   it('tags the timeline icon the same way, with the list as tooltip', async () => {
