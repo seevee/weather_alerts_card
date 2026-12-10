@@ -20,7 +20,7 @@ const RFS_SOURCE = 'nsw_rural_fire_service_feed';
 
 function makeEditor(config: Partial<WeatherAlertsCardConfig>): EditorInternals {
   const editor = new WeatherAlertsCardEditor() as unknown as EditorInternals;
-  editor._config = { type: 'custom:weather-alerts-card', entity: '', ...config };
+  editor._config = { type: 'custom:weather-alerts-card', ...config };
   editor.hass = {
     states: { 'sensor.nws_alerts': { state: '0', attributes: { Alerts: [] } } },
     locale: { language: 'en' },

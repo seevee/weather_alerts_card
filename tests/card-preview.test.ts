@@ -38,7 +38,7 @@ async function mount(config: Partial<WeatherAlertsCardConfig>, hass: HomeAssista
     hass: HomeAssistant;
     updateComplete: Promise<void>;
   } & Flags;
-  card.setConfig({ type: 'custom:weather-alerts-card', ...config } as WeatherAlertsCardConfig);
+  card.setConfig({ type: 'custom:weather-alerts-card', ...config });
   card.hass = hass;
   if (flags.preview !== undefined) card.preview = flags.preview;
   if (flags.editMode !== undefined) card.editMode = flags.editMode;

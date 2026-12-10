@@ -10,12 +10,12 @@ They are CSS custom properties. See [Theming](./theming).
 
 ## Sources
 
-Where the card gets its alerts. At least one of `entity`, `device`, `devices` or
-`sources` is required; they can be combined freely.
+Where the card gets its alerts. At least one of `entity`, `entities`, `device`,
+`devices` or `sources` is required; they can be combined freely.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `entity` | *(required, unless `device`, `devices` or `sources` is set)* | Alert sensor entity |
+| `entity` | *(required, unless `entities`, `device`, `devices` or `sources` is set)* | Alert sensor entity |
 | `entities` | — | Additional alert entities to merge (e.g. DWD current + advance) |
 | `device` | — | HA `device_id` — auto-discovers all per-alert sensors under that device, and re-discovers as alerts come and go. CAP Alerts and NINA both produce this shape |
 | `devices` | — | Additional device ids, the same shape `entities` gives `entity`. An alert both devices carry is shown once; each device that goes dark is named on its own |
@@ -521,7 +521,7 @@ For reference, the full TypeScript shape the card accepts:
 
 ```typescript
 interface WeatherAlertsCardConfig {
-  entity: string;              // required — e.g. "sensor.nws_alerts_alerts"
+  entity?: string;             // alert sensor, e.g. "sensor.nws_alerts_alerts". At least one of entity / entities / device / devices / sources is required (setConfig throws otherwise)
   entities?: string[];         // additional entities to merge alerts from
   device?: string;             // HA device_id — auto-discovers per-alert sensors under it
   devices?: string[];          // additional device ids, same shape `entities` gives `entity`

@@ -122,6 +122,30 @@ describe('configuredScopeTokens', () => {
     })).toEqual(['sensor.a', 'sensor.b', 'device:dev1']);
   });
 
+  // The editor wrote entity: '' on a cleared picker until 4.0 and now deletes
+  // the key. Both have to land on one scope, or dismissals stored under a
+  // card saved the old way would be orphaned the next time it is edited.
+  it('gives an empty entity and a missing one the same scope', () => {
+    expect(configuredScopeTokens({ entity: '', device: 'abc' })).toEqual(configuredScopeTokens({ device: 'abc' }));
+    expect(scopeHashForConfig({ entity: '', device: 'abc' })).toBe(scopeHashForConfig({ device: 'abc' }));
+    expect(scopeHashForConfig({ entity: '', sources: ['inmet'] })).toBe(scopeHashForConfig({ sources: ['inmet'] }));
+  });
+
+  // KNOWN DIVERGENCE, pinned so nobody changes it by accident. For YAML with
+  // entities and no entity, the card back-fills entity from entities[0]
+  // (setConfig) and so hashes that id twice; the editor hashes the config as
+  // written. Tokens are sorted but not de-duplicated, so the two scopes
+  // differ and the editor's restore-all reads the wrong key for such a card.
+  // The editor never writes this shape, only hand-written YAML has it.
+  // De-duplicating here, or dropping the back-fill, moves the card's scope
+  // and orphans those users' dismissals: that needs its own decision.
+  it('does not de-duplicate tokens, so a back-filled entity forks the scope', () => {
+    const asWritten = { entities: ['sensor.a', 'sensor.b'] };
+    const asTheCardHoldsIt = { entity: 'sensor.a', entities: ['sensor.a', 'sensor.b'] };
+    expect(configuredScopeTokens(asTheCardHoldsIt)).toEqual(['sensor.a', 'sensor.a', 'sensor.b']);
+    expect(scopeHashForConfig(asTheCardHoldsIt)).not.toBe(scopeHashForConfig(asWritten));
+  });
+
   it('emits one token per device, sorted, so YAML order does not fork the scope', () => {
     expect(configuredScopeTokens({ device: 'zz', devices: ['aa'] })).toEqual(['device:aa', 'device:zz']);
     expect(configuredScopeTokens({ device: 'aa', devices: ['zz'] })).toEqual(['device:aa', 'device:zz']);

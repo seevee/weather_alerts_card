@@ -55,7 +55,7 @@ function makeEditor(
   hass: HomeAssistant = makeHass(),
 ): EditorInternals {
   const editor = new WeatherAlertsCardEditor() as unknown as EditorInternals;
-  editor._config = { type: 'custom:weather-alerts-card', entity: '', ...config };
+  editor._config = { type: 'custom:weather-alerts-card', ...config };
   editor.hass = hass;
   return editor;
 }

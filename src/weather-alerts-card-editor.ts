@@ -287,10 +287,11 @@ export class WeatherAlertsCardEditor extends LitElement {
   }
 
   private _isEntityMismatch(): boolean {
-    if (!this._config?.entity) return false;
-    const stateObj = this.hass?.states[this._config.entity];
+    const entity = this._config?.entity;
+    if (!entity) return false;
+    const stateObj = this.hass?.states[entity];
     if (!stateObj) return false;
-    if (ENTITY_NAME_PATTERNS.some(p => p.test(this._config.entity))) return false;
+    if (ENTITY_NAME_PATTERNS.some(p => p.test(entity))) return false;
     return !canHandleAny(stateObj.attributes);
   }
 
@@ -371,8 +372,16 @@ export class WeatherAlertsCardEditor extends LitElement {
     const selected: string[] = Array.isArray(value) ? (value as string[]) : (value ? [value as string] : []);
     const newConfig: WeatherAlertsCardConfig = { ...this._config };
 
-    // entity = first selected (backwards compat); entities = rest
-    newConfig.entity = selected[0] || '';
+    // entity = first selected (backwards compat); entities = rest. An empty
+    // selection deletes the key, as every other field here does: it used to
+    // write entity: '', which a device picked afterwards carried into the
+    // saved config. The card reads '' and a missing key the same way, and so
+    // does the dismissal scope, so nothing stored is orphaned.
+    if (selected[0]) {
+      newConfig.entity = selected[0];
+    } else {
+      delete newConfig.entity;
+    }
     if (selected.length > 1) {
       newConfig.entities = selected.slice(1);
     } else {

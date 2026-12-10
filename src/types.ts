@@ -157,7 +157,7 @@ export const ICON_BORDER_DEFAULTS: Record<DecoPhase, IconBorderStyle> = {
 
 export interface WeatherAlertsCardConfig {
   type: string;
-  entity: string;
+  entity?: string;               // alert sensor. At least one of entity / entities / device / devices / sources must be set: setConfig throws otherwise
   entities?: string[];           // additional entities to merge alerts from
   device?: string;               // HA device_id — auto-discovers per-alert sensors under it. Provider-agnostic; CAP Alerts and NINA both produce this shape.
   devices?: string[];            // additional device ids, the same shape `entities` gives `entity` — every cap_alerts entry is one provider × one scope, so two locations or two providers is two devices. `device` stays the single-value form; the editor writes the first pick there and the rest here.
