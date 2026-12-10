@@ -2,7 +2,7 @@ import { LitElement, html, svg, nothing, TemplateResult, PropertyValues } from '
 import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { Connection } from 'home-assistant-js-websocket';
-import { HomeAssistant, WeatherAlertsCardConfig, WeatherAlert, AlertProgress, AlertProvider, ActionConfig, ContrastMode, DismissalRecord, EntityRegistryDisplayEntry, HassEntity, DecoPhase, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
+import { HomeAssistant, WeatherAlertsCardConfig, WeatherAlert, AlertProgress, AlertProvider, ActionConfig, LovelaceGridOptions, ContrastMode, DismissalRecord, EntityRegistryDisplayEntry, HassEntity, DecoPhase, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
 import {
   configuredDevices,
   resolveDeviceAlertEntities,
@@ -43,6 +43,7 @@ import {
   getCertaintyIcon,
   computeAlertProgress,
   formatProgressTimestamp,
+  progressTimestampParts,
   formatLocalTimestamp,
   formatRelativeTime,
   formatDuration,
@@ -807,6 +808,17 @@ export class WeatherAlertsCard extends LitElement {
     // alerts, the dot is an overlay, and the zero-alert caveat rides inside the
     // empty state — all of which the max(1, …) empty-state floor already covers.
     return Math.max(1, alerts.length * perAlert);
+  }
+
+  // Sections view sizing. Width and height are Home Assistant's own defaults
+  // (a full section, as tall as the content): a numbered row count would fix
+  // the height of a card that grows and shrinks with its alerts. The one thing
+  // set here is how narrow the layout editor may make the card. Six columns is
+  // 156px in the narrowest section, where the full and compact rows still fit
+  // (the narrow rules in styles.ts); the timeline spends 140px on its gutter
+  // and needs nine to have a lane. Measured with scripts/probe-grid-width.mjs.
+  public getGridOptions(): LovelaceGridOptions {
+    return { columns: 12, rows: 'auto', min_columns: this._isTimeline ? 9 : 6 };
   }
 
   // The editor is a second file, loaded the first time a card is edited
@@ -2553,6 +2565,17 @@ export class WeatherAlertsCard extends LitElement {
     `;
   }
 
+  // A clock time under the bar, in the pieces it may wrap between. Left as
+  // one string it broke at any space, "12:00 / PM / MDT" in a narrow card.
+  // Now the date drops to its own line first, then the zone, and neither the
+  // time nor the date ever splits (.ts-* in styles.ts).
+  private _renderProgressTime(ts: number, nowTs: number): TemplateResult {
+    const { time, tz, date } = progressTimestampParts(ts, this._locale, this._lang, nowTs);
+    return html`<span><span class="ts-clock"><span class="ts-part">${time}</span>${tz
+      ? html` <span class="ts-part">${tz}</span>` : nothing}</span>${date
+      ? html` <span class="ts-part ts-date">${date}</span>` : nothing}</span>`;
+  }
+
   private _renderProgressSection(_alert: WeatherAlert, progress: AlertProgress): TemplateResult {
     const { isActive, progressPct, hasEndTime, onsetTs, endsTs, nowTs } = progress;
     const lang = this._lang;
@@ -2572,7 +2595,7 @@ export class WeatherAlertsCard extends LitElement {
         <div class="progress-labels">
           <div class="label-left">
             <span class="label-sub">${isActive ? t('progress.start', lang) : t('progress.now', lang)}</span>
-            <span>${formatProgressTimestamp(isActive ? onsetTs : nowTs, this._locale, lang, nowTs)}</span>
+            ${this._renderProgressTime(isActive ? onsetTs : nowTs, nowTs)}
           </div>
           <div class="label-center">
             ${!hasEndTime
@@ -2585,7 +2608,7 @@ export class WeatherAlertsCard extends LitElement {
           </div>
           <div class="label-right">
             <span class="label-sub">${t('progress.end', lang)}</span>
-            <span>${hasEndTime ? formatProgressTimestamp(endsTs, this._locale, lang, nowTs) : t('progress.tbd', lang)}</span>
+            ${hasEndTime ? this._renderProgressTime(endsTs, nowTs) : html`<span>${t('progress.tbd', lang)}</span>`}
           </div>
         </div>
         <div class="progress-track">

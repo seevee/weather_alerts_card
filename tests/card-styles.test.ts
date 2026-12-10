@@ -303,3 +303,26 @@ describe('cardStyles timeline layout', () => {
     expect(css).not.toContain('.timeline-open-tail');
   });
 });
+
+// Narrow cards (half a sections column). The row used to clip at the card's
+// edge below about 190px; these are the three rules that stop it.
+describe('cardStyles narrow card', () => {
+  const css = cardStyles.cssText;
+
+  it('lets the text column shrink below its longest word', () => {
+    expect(css).toMatch(/\.info-box\s*{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.alert-title, \.alert-headline, \.area-desc-text\s*{\s*overflow-wrap:\s*break-word/);
+  });
+
+  it('sizes the narrow rules by the card, not the viewport', () => {
+    expect(css).toMatch(/:host\s*{[^}]*container:\s*wac \/ inline-size/);
+    expect(css).toContain('@container wac (max-width: 280px)');
+  });
+
+  it('leaves the compact and timeline rows out of the narrow rules', () => {
+    const narrow = css.slice(css.indexOf('@container wac'));
+    expect(narrow).toContain('ha-card:not(.compact):not(.timeline) .alert-header-row');
+    // Scoped under ha-card, so the detail pop-up (a sibling of it) is untouched.
+    expect(narrow).not.toMatch(/^\s*\.(badge|progress-section|progress-labels)/m);
+  });
+});

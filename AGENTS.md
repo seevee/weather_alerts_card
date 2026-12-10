@@ -26,7 +26,7 @@ PR pass.
 
 | File | Purpose |
 |------|---------|
-| `src/weather-alerts-card.ts` | Main LitElement card class. Implements HA card contract: `setConfig()`, `hass` property, `getCardSize()`, `getStubConfig()`, `window.customCards` registration. Wraps output in `<ha-card>`. Consumes normalized `WeatherAlert` objects. |
+| `src/weather-alerts-card.ts` | Main LitElement card class. Implements HA card contract: `setConfig()`, `hass` property, `getCardSize()`, `getGridOptions()`, `getStubConfig()`, `window.customCards` registration. Wraps output in `<ha-card>`. Consumes normalized `WeatherAlert` objects. |
 | `src/weather-alerts-card-editor.ts` | Visual configuration editor. Built as its own file; the card's async `getConfigElement()` imports it on first edit and returns a plain message element if the file is missing (#394). |
 | `src/editor-fields.ts` | The editor's field registry: the single place a *simple* config key (switch or dropdown, scalar value, delete-on-default) is declared — default, label key, panel, options. `withKey()` is the pure write core the editor's `_writeKey` fires from; `PANELS` maps every key (registry and bespoke) to its panel. |
 | `src/types.ts` | TypeScript interfaces: `WeatherAlert` (normalized, provider-agnostic), `WeatherAlertsCardConfig`, `AlertAdapter`, `NwsAlert` (raw NWS shape), `BomWarning` (raw BoM shape), `NswRfsIncident` (raw NSW RFS geo_location shape), `InmetAlert` (raw INMET geo_location shape), `AlertProgress`. |

@@ -37,6 +37,17 @@ export interface HomeAssistant {
   ): Promise<unknown>;
 }
 
+/** What a card returns from getGridOptions() for Home Assistant's sections
+ *  view: a 12-column grid per section, 56px rows. */
+export interface LovelaceGridOptions {
+  columns?: number | 'full';
+  rows?: number | 'auto';
+  min_columns?: number;
+  max_columns?: number;
+  min_rows?: number;
+  max_rows?: number;
+}
+
 // Standard Home-Assistant action config accepted by `tap_action`. `assist` is
 // intentionally excluded (it opens the voice-assistant dialog — meaningless on
 // an alert row). The index signature carries arbitrary `fire-dom-event` payloads.
