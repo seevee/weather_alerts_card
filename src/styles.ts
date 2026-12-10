@@ -1806,6 +1806,9 @@ export const cardStyles = css`
     }
     ha-card.compact .compact-row > .alert-title { grid-area: 1 / 2; }
     ha-card.compact .compact-row > .compact-time { grid-area: 2 / 2; }
-    ha-card.compact .compact-row > .dismiss-button { margin-left: 0; }
+    /* Chevron and dismiss glyphs each sit in a box wider than they are, so a
+       full column gap between them read as a hole. Pull the button in; its
+       24px target is unchanged. */
+    ha-card.compact .compact-row > .dismiss-button { margin-left: -6px; }
   }
 `;
