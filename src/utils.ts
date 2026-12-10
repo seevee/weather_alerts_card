@@ -632,9 +632,15 @@ function formatDate(d: Date, locale?: HaLocale): string {
   }
 }
 
-function formatTime(d: Date, locale: HaLocale | undefined, hour: '2-digit' | 'numeric'): string {
+/** A clock time with minutes. The hour has no leading zero on a 12-hour
+ *  clock ("2:00 PM", as Home Assistant writes it) and two digits on a 24-hour
+ *  one: 'numeric' there prints "8:05" in every locale but English. With
+ *  time_format 'language' the locale decides which clock it is, so Intl is
+ *  asked. */
+function formatTime(d: Date, locale: HaLocale | undefined): string {
   const fmt = timeFormatOptions(locale);
-  const opts: Intl.DateTimeFormatOptions = { hour, minute: '2-digit', timeZone: locale?.timeZone };
+  const hour12 = fmt.hour12 ?? cachedDateTimeFormat(fmt.locale, { hour: 'numeric' }).resolvedOptions().hour12;
+  const opts: Intl.DateTimeFormatOptions = { hour: hour12 ? 'numeric' : '2-digit', minute: '2-digit', timeZone: locale?.timeZone };
   if (fmt.hour12 !== undefined) opts.hour12 = fmt.hour12;
   return cachedDateTimeFormat(fmt.locale, opts).format(d);
 }
@@ -650,7 +656,7 @@ export function progressTimestampParts(ts: number, locale?: HaLocale, lang = 'en
   const d = new Date(ts * 1000);
   const now = nowTs !== undefined ? new Date(nowTs * 1000) : new Date();
   return {
-    time: formatTime(d, locale, '2-digit'),
+    time: formatTime(d, locale),
     tz: getTzAbbr(d, locale),
     date: isSameDay(d, now, locale?.timeZone) ? '' : `(${formatDate(d, locale)})`,
   };
@@ -665,7 +671,7 @@ export function formatLocalTimestamp(ts: number, locale?: HaLocale, lang = 'en')
   if (ts <= 100) return t('progress.na', lang);
   const d = new Date(ts * 1000);
   const tzAbbr = getTzAbbr(d, locale);
-  const time = formatTime(d, locale, 'numeric');
+  const time = formatTime(d, locale);
   const timeStr = tzAbbr ? `${time} ${tzAbbr}` : time;
   return `${formatDate(d, locale)}, ${timeStr}`;
 }
@@ -1305,7 +1311,7 @@ export function labelTimelineTicks(ticks: TimelineTick[], nowPct: number, labelP
 
 /** The now head's label: the clock time, always with minutes. */
 export function formatTimelineNow(ts: number, locale?: HaLocale): string {
-  return formatTime(new Date(ts * 1000), locale, 'numeric');
+  return formatTime(new Date(ts * 1000), locale);
 }
 
 /**
@@ -1339,7 +1345,7 @@ export function formatTimelineTick(tick: TimelineTick, locale?: HaLocale): strin
       return parts.map(p => p.value).join('').replace(/\s+/g, ' ').trim();
     }
   }
-  return formatTime(d, locale, tick.minutes ? 'numeric' : '2-digit');
+  return formatTime(d, locale);
 }
 
 // ---------------------------------------------------------------------------

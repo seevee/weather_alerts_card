@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   progressTimestampParts,
   formatProgressTimestamp,
+  formatLocalTimestamp,
+  formatTimelineNow,
   getWeatherIcon,
   getCertaintyIcon,
   getNwsEventColor,
@@ -1968,9 +1970,46 @@ describe('progressTimestampParts', () => {
 
   it('splits a same-day time into clock and zone, with no date', () => {
     const p = progressTimestampParts(now + 3600, locale, 'en', now);
-    expect(p.time).toMatch(/^03:00\sPM$/);
+    expect(p.time).toMatch(/^3:00\sPM$/);
     expect(p.tz).toBe('MDT');
     expect(p.date).toBe('');
+  });
+
+  // 08:05 UTC. A 12-hour clock drops the leading zero, as Home Assistant's own
+  // times do. A 24-hour clock keeps it: 'numeric' there prints "8:05" in every
+  // locale but English.
+  describe('hour digits', () => {
+    const morning = Date.UTC(2025, 5, 15, 8, 5, 0) / 1000;
+    const time = (language: string, time_format: 'language' | '12' | '24') =>
+      progressTimestampParts(morning, { language, time_format, timeZone: 'UTC' }, language, morning).time;
+
+    it('has no leading zero on a 12-hour clock', () => {
+      expect(time('en', '12')).toMatch(/^8:05\sAM$/);
+      expect(time('de', '12')).toMatch(/^8:05\sAM$/);
+    });
+
+    it('keeps two digits on a 24-hour clock, in English and elsewhere', () => {
+      for (const language of ['en', 'de', 'fr', 'pl', 'zh-Hans']) expect(time(language, '24'), language).toBe('08:05');
+    });
+
+    // The detail panel's timestamps and the timeline's now label share the
+    // rule. They used to drop the zero on every clock: "8:05" in German.
+    it('applies to the detail timestamps and the timeline now label', () => {
+      const de = { language: 'de', time_format: '24', timeZone: 'UTC' } as const;
+      const en = { language: 'en', time_format: '12', timeZone: 'UTC' } as const;
+      expect(formatLocalTimestamp(morning, de, 'de')).toContain('08:05');
+      expect(formatLocalTimestamp(morning, en, 'en')).toMatch(/, 8:05\sAM/);
+      expect(formatTimelineNow(morning, de)).toBe('08:05');
+      expect(formatTimelineNow(morning, en)).toMatch(/^8:05\sAM$/);
+      const halfPast = { ts: morning + 25 * 60, pct: 0, minutes: true, dayBoundary: false, minor: false };
+      expect(formatTimelineTick(halfPast, de)).toBe('08:30');
+      expect(formatTimelineTick(halfPast, en)).toMatch(/^8:30\sAM$/);
+    });
+
+    it('follows the language when the clock is left to it', () => {
+      expect(time('en', 'language')).toMatch(/^8:05\sAM$/);
+      for (const language of ['en-GB', 'de', 'fr', 'sr']) expect(time(language, 'language'), language).toBe('08:05');
+    });
   });
 
   it('adds the bracketed date on another day', () => {
