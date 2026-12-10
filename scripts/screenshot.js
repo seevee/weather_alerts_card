@@ -189,20 +189,17 @@ const PORT = 3742;
       name: 'hero',
       url: `http://127.0.0.1:${PORT}/scripts/screenshot-hero.html`,
       canvasId: 'hero-canvas',
-      cardIds: ['card-severity', 'card-nws'],
+      cardIds: ['card-severity', 'card-nws', 'card-timeline'],
       variants: [
         { theme: 'theme-light', label: 'hero light  ', out: 'img/hero-light.png' },
         { theme: 'theme-dark',  label: 'hero dark   ', out: 'img/hero-dark.png' },
       ],
       afterRender: async (page) => {
-        // Expand the last compact alert (Snowflake Watch) so the hero image
-        // showcases the expanded details view and balances the vertical height.
+        // Open the last compact row (Snowflake Watch): it shows what a row
+        // expands to and brings the right column level with the default card.
+        // "Read Details" stays closed, the full panel with the timeline above
+        // it would push the figure past the forum's 500 px clamp.
         await page.locator('#card-nws .compact-row').last().click();
-        await page.evaluate(id => document.getElementById(id).updateComplete, 'card-nws');
-        await page.evaluate(() => new Promise(r => requestAnimationFrame(r)));
-
-        // Also expand its "Read Details" section to show the full description
-        await page.locator('#card-nws .details-summary').last().click();
         await page.evaluate(id => document.getElementById(id).updateComplete, 'card-nws');
         await page.evaluate(() => new Promise(r => requestAnimationFrame(r)));
       },

@@ -11,7 +11,20 @@
  * 600 which Chromium resolves to 700, 700) plus 300 and the italics the
  * relative-time rows use. Roboto Mono is not in this package; the one harness
  * that names it falls through to ui-monospace, which is fine for a code chip.
+ *
+ * The root sizes are Home Assistant's too (typography.globals.ts and
+ * styles.ts in home-assistant/frontend): 14px on html, and 14px with a 1.6
+ * line height on body. The card sizes its text in rem, so on the browser's
+ * 16px default every figure drew it a seventh larger than a dashboard does.
  */
+html {
+  font-size: 14px;
+}
+body {
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
 @font-face {
   font-family: "Roboto";
   font-style: normal;

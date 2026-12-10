@@ -19,10 +19,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 33, 33, 33;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.2),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.14),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.12);
       --hero-bg: #f0f0f0;
       --hero-label-color: rgba(0, 0, 0, 0.45);
     }
@@ -38,10 +34,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 225, 225, 225;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.5),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.4),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.3);
       --hero-bg: #0d1117;
       --hero-label-color: rgba(255, 255, 255, 0.45);
     }
@@ -58,11 +50,11 @@
     /* ---- Hero canvas: horizontal banner ----
        Sized for the community threads as much as the README: Discourse clamps
        inline images to 500 px tall and scales the width to match (#324), so at
-       its 690 px content width the canvas has to stay at or under 1.38:1. The
-       two columns are already balanced to within a card row of each other, so
-       the slack is taken out of the frame (a wider canvas wraps less, tighter
-       padding) rather than out of the cards. encode-adaptive-svgs.sh fails the
-       build if a change here pushes the pair back over the clamp. */
+       its 690 px content width the canvas has to stay at or over 1.38:1. Both
+       columns start at the top and end within a few pixels of each other: the
+       default card on the left, the timeline and the compact list (one row
+       open) on the right. encode-adaptive-svgs.sh fails the build if a change
+       here pushes the pair back over the clamp. */
     .hero-canvas {
       background: var(--hero-bg);
       padding: 24px 32px 20px;
@@ -88,16 +80,8 @@
       text-transform: uppercase;
       margin-bottom: 10px;
     }
-
-    /* ---- Card container ---- */
-    .card-wrapper {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .card-inner {
-      width: 100%;
+    .section-label.stacked {
+      margin-top: 18px;
     }
   </style>
 </head>
@@ -109,50 +93,28 @@
     <!-- Severity theme: default layout -->
     <div class="showcase">
       <div class="section-label">Default &middot; Severity Colors</div>
-      <div class="card-wrapper">
-        <div class="card-inner">
-          <weather-alerts-card id="card-severity"></weather-alerts-card>
-        </div>
-      </div>
+      <weather-alerts-card id="card-severity"></weather-alerts-card>
     </div>
 
-    <!-- NWS theme: compact layout -->
+    <!-- Timeline over the compact layout. The timeline leads: it is the
+         overview, the compact list comes next, and screenshot.js opens the
+         list's last row for the detail. That row (Snowflake Watch) ends level
+         with the same alert in the default card on the left. -->
     <div class="showcase">
-      <div class="section-label">Compact &middot; NWS Colors</div>
-      <div class="card-wrapper">
-        <div class="card-inner">
-          <weather-alerts-card id="card-nws"></weather-alerts-card>
-        </div>
-      </div>
+      <div class="section-label">Timeline</div>
+      <weather-alerts-card id="card-timeline"></weather-alerts-card>
+      <div class="section-label stacked">Compact &middot; NWS Colors</div>
+      <weather-alerts-card id="card-nws"></weather-alerts-card>
     </div>
 
   </div>
 
   <script type="module">
     import '/dist/weather-alerts-card.js';
-    import { ALERTS } from '/scripts/screenshot-fixtures.js';
+    import { ALERTS, ALERTS_TIMELINE } from '/scripts/screenshot-fixtures.js';
 
-    // ---- ha-card stub ----
-    class HaCard extends HTMLElement {
-      set header(v) {}
-      constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              background: var(--ha-card-background, var(--card-background-color, white));
-              border-radius: var(--ha-card-border-radius, 12px);
-              box-shadow: var(--ha-card-box-shadow);
-              overflow: hidden;
-            }
-          </style>
-          <slot></slot>
-        `;
-      }
-    }
-    customElements.define('ha-card', HaCard);
+    // ha-card: the shared stand-in, see scripts/screenshot-ha-card.js.
+    import '/scripts/screenshot-ha-card.js';
 
     // ---- ha-icon stub ----
     class HaIcon extends HTMLElement {
@@ -204,6 +166,16 @@
     const nws = document.getElementById('card-nws');
     nws.setConfig({ type: 'custom:weather-alerts-card', entity: 'sensor.nws_alerts_alerts', animations: false, colorTheme: 'nws', layout: 'compact' });
     nws.hass = MOCK_HASS;
+
+    // Six alerts on a fixed 12 h axis, as the standalone timeline figure has:
+    // every bar form at once, and enough lanes to balance the default card.
+    const TIMELINE_ENTITY = 'sensor.nws_alerts_timeline';
+    const timeline = document.getElementById('card-timeline');
+    timeline.setConfig({ type: 'custom:weather-alerts-card', entity: TIMELINE_ENTITY, animations: false, layout: 'timeline', timelineHorizon: '12h', sortOrder: 'onset' });
+    timeline.hass = {
+      ...MOCK_HASS,
+      states: { ...MOCK_HASS.states, [TIMELINE_ENTITY]: { state: String(ALERTS_TIMELINE.length), attributes: { Alerts: ALERTS_TIMELINE } } },
+    };
   </script>
 </body>
 </html>

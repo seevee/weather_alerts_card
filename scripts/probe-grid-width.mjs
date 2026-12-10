@@ -44,14 +44,8 @@ const PAGE = `<!DOCTYPE html><html><head>
 </style></head><body><div id="slot"></div>
 <script type="module">
   import '/dist/weather-alerts-card.js';
+  import '/scripts/screenshot-ha-card.js';
   import { ALERTS, ALERTS_TIMELINE } from '/scripts/screenshot-fixtures.js';
-  customElements.define('ha-card', class extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: 'open' }).innerHTML =
-        '<style>:host{display:block;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:12px}</style><slot></slot>';
-    }
-  });
   customElements.define('ha-icon', class extends HTMLElement {
     connectedCallback() {
       this.style.display = 'inline-flex';

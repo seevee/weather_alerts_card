@@ -29,10 +29,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 26, 28, 34;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.2),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.14),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.12);
       --demo-translucent-surface: rgba(255, 255, 255, 0.62);
       --demo-pill-fill: #ffffff;
       --surface-bg:
@@ -55,8 +51,6 @@
       --info-color: #6aa8ff;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 242, 244, 248;
-      --ha-card-box-shadow:
-        0px 8px 24px rgba(0, 0, 0, 0.35);
       --demo-translucent-surface: rgba(40, 40, 40, 0.6);
       --demo-pill-fill: rgb(40, 40, 40);
       --surface-bg:
@@ -141,27 +135,8 @@
     import '/dist/weather-alerts-card.js';
     import { ALERTS } from '/scripts/screenshot-fixtures.js';
 
-    // ---- ha-card stub ----
-    class HaCard extends HTMLElement {
-      set header(v) {}
-      constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              background: var(--ha-card-background, var(--card-background-color, white));
-              border-radius: var(--ha-card-border-radius, 12px);
-              box-shadow: var(--ha-card-box-shadow);
-              overflow: hidden;
-            }
-          </style>
-          <slot></slot>
-        `;
-      }
-    }
-    customElements.define('ha-card', HaCard);
+    // ha-card: the shared stand-in, see scripts/screenshot-ha-card.js.
+    import '/scripts/screenshot-ha-card.js';
 
     // ---- ha-icon stub ----
     class HaIcon extends HTMLElement {
@@ -228,6 +203,7 @@
     // ---- Pill / chip look (README example 2) ----
     // card_mod: ha-card { --wac-card-background: transparent;
     //                     --ha-card-box-shadow: none;
+    //                     --ha-card-border-width: 0;
     //                     --wac-alert-background: rgb(40,40,40);
     //                     --wac-alert-border: none; --wac-alert-border-radius: 28px;
     //                     --wac-alert-shadow: none; --wac-alert-gap: 8px; }
@@ -243,6 +219,7 @@
     pill.hass = MOCK_HASS;
     pill.style.setProperty('--wac-card-background', 'transparent');
     pill.style.setProperty('--ha-card-box-shadow', 'none'); // flatten the invisible wrapper
+    pill.style.setProperty('--ha-card-border-width', '0');
     pill.style.setProperty('--wac-alert-background', 'var(--demo-pill-fill)');
     pill.style.setProperty('--wac-alert-border', 'none');
     pill.style.setProperty('--wac-alert-border-radius', '28px');
