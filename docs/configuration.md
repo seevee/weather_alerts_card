@@ -268,7 +268,8 @@ On a sections view the card takes a full section by default and is as tall as it
 alerts. It can be resized down to half a section (6 of 12 columns), or three quarters
 (9 columns) with `layout: timeline`, which needs the room for its lanes. Below 280px
 wide the full layout tightens its spacing and moves the countdown under the start and
-end times, so half of a narrow section still shows whole words and badges.
+end times, so half of a narrow section still shows whole words and badges. The compact
+layout moves each row's countdown under its title there, so the title keeps its width.
 
 ## The detail panel
 

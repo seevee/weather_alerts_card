@@ -432,6 +432,47 @@ describe('sections view sizing', () => {
       slot.remove();
     }
   });
+
+  // Half a section on a desktop came out at 182px. Side by side there, the
+  // countdown left the title two letters ("Sm…").
+  it('stacks the compact countdown under the title in a 182px card', async () => {
+    const slot = document.createElement('div');
+    slot.style.width = '182px';
+    document.body.appendChild(slot);
+    const card = document.createElement('weather-alerts-card') as unknown as CardInternals;
+    card.hass = phasedHass();
+    slot.appendChild(card);
+    const rects = () => {
+      const row = root(card).querySelector<HTMLElement>('.compact-row')!;
+      const box = (sel: string) => row.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+      return { row: row.getBoundingClientRect(), title: box('.alert-title')!, time: box('.compact-time')!, chevron: box('.compact-chevron'), dismiss: box('.dismiss-button') };
+    };
+    try {
+      // With the chevron and a dismiss button: the tightest row.
+      card.setConfig({ ...BASE, layout: 'compact', allowDismiss: true });
+      await card.updateComplete;
+      await settle();
+      let r = rects();
+      expect(r.time.top).toBeGreaterThanOrEqual(r.title.bottom - 1);
+      expect(r.time.left).toBeCloseTo(r.title.left, 0);
+      expect(r.title.width).toBeGreaterThan(60);
+      // Both controls stay on the row, right of the text, neither on top of the other.
+      expect(r.chevron!.left).toBeGreaterThanOrEqual(r.title.right - 1);
+      expect(r.dismiss!.left).toBeGreaterThanOrEqual(r.chevron!.right - 1);
+      expect(r.dismiss!.right).toBeLessThanOrEqual(r.row.right + 1);
+
+      // No chevron (a tap action) and no dismiss button: the text takes their room.
+      card.setConfig({ ...BASE, layout: 'compact', tap_action: { action: 'more-info' } });
+      await card.updateComplete;
+      await settle();
+      r = rects();
+      expect(r.chevron).toBeUndefined();
+      expect(r.dismiss).toBeUndefined();
+      expect(r.title.width).toBeGreaterThan(110);
+    } finally {
+      slot.remove();
+    }
+  });
 });
 
 describe('timeline row action', () => {
