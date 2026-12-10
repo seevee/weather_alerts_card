@@ -75,6 +75,18 @@ export const cardStyles = css`
                                var(--divider-color) while the gap is 0px, else none
        --wac-alert-severity-outline  width of the severity-colored ring on
                                severe and extreme alerts. default: 0px
+       --wac-progress-fill-color / -opacity / -expired-opacity
+                               the progressFill:background wash (see .alert-card)
+       --wac-surface           an opaque copy of the card color, for the parts
+                               that must cover what is under them: the provider
+                               tag and the mini-map's reference marker.
+                               default: var(--card-background-color)
+       --wac-focus-ring        keyboard focus outline. default: var(--primary-color)
+
+     Those are the public set. Every other --wac-* name in this sheet (--wac-fg,
+     --wac-scale, --wac-tl-*, --wac-stripe-*, ...) is the card's own plumbing:
+     most are declared on the element that reads them, so a value set from
+     outside never arrives, and they change without notice.
 
      The defaults are one frame, plain rows (#467): <ha-card> draws the only
      border and the alerts inside it are separated by a divider, the way core's
@@ -185,13 +197,14 @@ export const cardStyles = css`
        confuse them. */
     --wac-fg: var(--color);
     --wac-progress-fg: var(--color);
-    /* progressFill:background wash tokens (Bubble-Card-style whole-row fill).
-       Deliberately low-opacity so alert text stays legible over translucent
-       themes (#215); all three overridable via theme YAML / card_mod / --wac-*.
-       Only consumed by the .fill-mode-background rules — inert in track mode. */
-    --wac-progress-fill-color: var(--wac-progress-fg);
-    --wac-progress-fill-opacity: 0.10;
-    --wac-progress-fill-expired-opacity: 0.06;
+    /* The default strength of the progressFill:background wash (a Bubble-Card-
+       style whole-row fill). Deliberately low so alert text stays legible over
+       translucent themes (#215). This is the default only: the public tokens
+       --wac-progress-fill-color / -opacity / -expired-opacity are read at the
+       use sites with a fallback, never declared here. Declared on the row,
+       they shadowed whatever a theme or card_mod set on ha-card, so from
+       #220 until 4.0 the three documented tokens could not be set. */
+    --wac-fill-opacity-default: 0.10;
     position: relative;
     margin-bottom: var(--wac-alert-gap, 0px);
     padding: 0;
@@ -235,7 +248,7 @@ export const cardStyles = css`
   [data-theme-mode="dark"]  .alert-card { --color-on: var(--color-on-dark,  #1a1a1a); }
 
   /* Dark themes need a touch more wash to read at the same strength. */
-  [data-theme-mode="dark"] .alert-card { --wac-progress-fill-opacity: 0.14; }
+  [data-theme-mode="dark"] .alert-card { --wac-fill-opacity-default: 0.14; }
 
   .alert-card:last-child {
     margin-bottom: 0;
@@ -898,8 +911,9 @@ export const cardStyles = css`
     border-radius: 7px;
     /* Opaque on purpose, not the card's own (possibly translucent) surface:
        the tag covers part of the icon's ring, and the ring showing through
-       made the letters unreadable. */
-    background: var(--wac-provider-tag-background, var(--card-background-color));
+       made the letters unreadable. --wac-surface is the one token for that
+       opaque color; the mini-map's reference marker knocks out with it too. */
+    background: var(--wac-surface, var(--card-background-color));
     color: var(--secondary-text-color);
     font-size: calc(9px * var(--wac-scale, 1));
     font-weight: 700;
@@ -1528,14 +1542,14 @@ export const cardStyles = css`
     left: var(--progress, 0%);
     right: 0;
     z-index: 0;
-    background: var(--wac-progress-fill-color);
-    opacity: var(--wac-progress-fill-opacity);
+    background: var(--wac-progress-fill-color, var(--wac-progress-fg));
+    opacity: var(--wac-progress-fill-opacity, var(--wac-fill-opacity-default));
     transition: left 0.3s ease;
     pointer-events: none;
   }
   .fill-mode-background:not(.compact) .expired.alert-card::after {
     left: 0;
-    opacity: var(--wac-progress-fill-expired-opacity);
+    opacity: var(--wac-progress-fill-expired-opacity, 0.06);
   }
   /* Hide the now-redundant thin track wherever it renders (the full-mode section
      and the compact expanded section both draw one) — the textual progress
@@ -1557,19 +1571,19 @@ export const cardStyles = css`
     right: 0;
     transform: none;
     z-index: 0;
-    opacity: var(--wac-progress-fill-opacity);
+    opacity: var(--wac-progress-fill-opacity, var(--wac-fill-opacity-default));
     background-image: none;
     animation: none;
   }
   .fill-mode-background.compact .active.alert-card::before,
   .fill-mode-background.compact .preparation.alert-card::before,
   .fill-mode-background.compact .ongoing.alert-card::before {
-    background-color: var(--wac-progress-fill-color);
+    background-color: var(--wac-progress-fill-color, var(--wac-progress-fg));
   }
   .fill-mode-background.compact .expired.alert-card::before {
     left: 0;
-    background-color: var(--wac-progress-fill-color);
-    opacity: var(--wac-progress-fill-expired-opacity);
+    background-color: var(--wac-progress-fill-color, var(--wac-progress-fg));
+    opacity: var(--wac-progress-fill-expired-opacity, 0.06);
   }
   .fill-mode-background.compact .alert-card::after {
     display: none;

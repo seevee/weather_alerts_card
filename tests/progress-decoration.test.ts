@@ -131,6 +131,34 @@ describe('progressFill: background root class + full-mode --progress', () => {
     expect(styleByTitle('Ongoing Warning')).toContain('--progress: 0%');
     cleanup();
   });
+
+  // The docs set every --wac-* token on ha-card (card_mod) or in theme YAML.
+  // From #220 these three were declared on the row itself, which shadowed
+  // both: the wash stayed at its default whatever a user set.
+  it('takes the wash color and strength from a token set on ha-card, in both layouts', async () => {
+    for (const layout of ['default', 'compact'] as const) {
+      const { card, cleanup } = await mountCard({ ...BASE, layout, progressFill: 'background', hideExpired: false }, phasedHass());
+      const root = (card as unknown as { shadowRoot: ShadowRoot | null }).shadowRoot!;
+      const pseudo = layout === 'compact' ? '::before' : '::after';
+      const wash = (title: string) => {
+        const el = Array.from(root.querySelectorAll('.alert-card'))
+          .find(e => (e.querySelector('.alert-title')?.textContent || '').trim() === title)!;
+        return getComputedStyle(el, pseudo);
+      };
+      // Unset: the built-in strength (the page is light here).
+      expect(wash('Active Warning').opacity, layout).toBe('0.1');
+      expect(wash('Expired Warning').opacity, layout).toBe('0.06');
+
+      const frame = haCard(card);
+      frame.style.setProperty('--wac-progress-fill-opacity', '0.5');
+      frame.style.setProperty('--wac-progress-fill-expired-opacity', '0.3');
+      frame.style.setProperty('--wac-progress-fill-color', 'rgb(0, 0, 255)');
+      expect(wash('Active Warning').opacity, layout).toBe('0.5');
+      expect(wash('Active Warning').backgroundColor, layout).toBe('rgb(0, 0, 255)');
+      expect(wash('Expired Warning').opacity, layout).toBe('0.3');
+      cleanup();
+    }
+  });
 });
 
 describe('ongoing progress-fill regression', () => {

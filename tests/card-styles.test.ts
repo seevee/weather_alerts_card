@@ -178,12 +178,17 @@ describe('cardStyles progress decorations', () => {
 describe('cardStyles progress-fill wash', () => {
   const css = cardStyles.cssText;
 
-  it('defines the three --wac-progress-fill-* tokens with their defaults', () => {
-    expect(css).toContain('--wac-progress-fill-color: var(--wac-progress-fg)');
-    expect(css).toContain('--wac-progress-fill-opacity: 0.10');
-    expect(css).toContain('--wac-progress-fill-expired-opacity: 0.06');
-    // Dark themes lift the wash strength.
-    expect(css).toMatch(/\[data-theme-mode="dark"\] \.alert-card\s*{[^}]*--wac-progress-fill-opacity:\s*0\.14/);
+  // The three public tokens are read with a fallback and never declared by
+  // the card. Declared on .alert-card (as they were from #220) they shadowed
+  // any value a theme or card_mod set on ha-card: documented, and unsettable.
+  it('reads the three --wac-progress-fill-* tokens with fallbacks and declares none of them', () => {
+    expect(css).toContain('var(--wac-progress-fill-color, var(--wac-progress-fg))');
+    expect(css).toContain('var(--wac-progress-fill-opacity, var(--wac-fill-opacity-default))');
+    expect(css).toContain('var(--wac-progress-fill-expired-opacity, 0.06)');
+    expect(css).not.toMatch(/--wac-progress-fill-(color|opacity|expired-opacity)\s*:/);
+    // The default strength, lifted on dark themes.
+    expect(css).toContain('--wac-fill-opacity-default: 0.10');
+    expect(css).toMatch(/\[data-theme-mode="dark"\] \.alert-card\s*{[^}]*--wac-fill-opacity-default:\s*0\.14/);
   });
 
   it('paints a full-height wash behind content in both layouts, positioned by --progress', () => {
@@ -191,14 +196,14 @@ describe('cardStyles progress-fill wash', () => {
     // existing ::before fill. Both sit at z-index:0 with the low-opacity token.
     expect(css).toContain('.fill-mode-background:not(.compact) .alert-card::after');
     expect(css).toMatch(/\.fill-mode-background:not\(\.compact\) \.alert-card::after\s*{[^}]*left:\s*var\(--progress, 0%\)/);
-    expect(css).toMatch(/\.fill-mode-background:not\(\.compact\) \.alert-card::after\s*{[^}]*opacity:\s*var\(--wac-progress-fill-opacity\)/);
+    expect(css).toMatch(/\.fill-mode-background:not\(\.compact\) \.alert-card::after\s*{[^}]*opacity:\s*var\(--wac-progress-fill-opacity, /);
     expect(css).toContain('.fill-mode-background.compact .alert-card::before');
     expect(css).toMatch(/\.fill-mode-background\.compact \.alert-card::before\s*{[^}]*top:\s*0/);
   });
 
   it('dims the expired wash to its own token in both layouts', () => {
-    expect(css).toMatch(/\.fill-mode-background:not\(\.compact\) \.expired\.alert-card::after\s*{[^}]*opacity:\s*var\(--wac-progress-fill-expired-opacity\)/);
-    expect(css).toMatch(/\.fill-mode-background\.compact \.expired\.alert-card::before\s*{[^}]*opacity:\s*var\(--wac-progress-fill-expired-opacity\)/);
+    expect(css).toMatch(/\.fill-mode-background:not\(\.compact\) \.expired\.alert-card::after\s*{[^}]*opacity:\s*var\(--wac-progress-fill-expired-opacity, 0\.06\)/);
+    expect(css).toMatch(/\.fill-mode-background\.compact \.expired\.alert-card::before\s*{[^}]*opacity:\s*var\(--wac-progress-fill-expired-opacity, 0\.06\)/);
   });
 
   it('hides the redundant thin track and grey base when the wash is on', () => {
@@ -324,5 +329,34 @@ describe('cardStyles narrow card', () => {
     expect(narrow).toContain('ha-card:not(.compact):not(.timeline) .alert-header-row');
     // Scoped under ha-card, so the detail pop-up (a sibling of it) is untouched.
     expect(narrow).not.toMatch(/^\s*\.(badge|progress-section|progress-labels)/m);
+  });
+});
+
+// The public token set (README and docs/theming.md tables). 4.0 audit: one
+// name per job, and nothing public declared by the card itself.
+describe('cardStyles public tokens', () => {
+  const css = cardStyles.cssText;
+
+  it('uses one token, --wac-surface, for every opaque knock-out', () => {
+    // The provider tag had its own --wac-provider-tag-background for the two
+    // 4.0 alphas; it did the mini-map marker's job under a second name.
+    expect(css).not.toContain('--wac-provider-tag-background');
+    expect(css).toMatch(/\.provider-tag\s*{[^}]*background:\s*var\(--wac-surface, var\(--card-background-color\)\)/);
+    expect(css).toMatch(/\.geometry-reference-core\s*{[^}]*stroke:\s*var\(--wac-surface, /);
+  });
+
+  it('reads --wac-focus-ring on both focus outlines', () => {
+    expect(css.match(/outline:\s*2px solid var\(--wac-focus-ring, var\(--primary-color\)\)/g)).toHaveLength(2);
+  });
+
+  it('never declares a documented token, so a value from a theme or card_mod arrives', () => {
+    const PUBLIC = ['card-background', 'card-overflow', 'alert-background', 'alert-border-radius', 'alert-border', 'alert-shadow',
+      'alert-gap', 'alert-divider', 'alert-severity-outline', 'progress-fill-color', 'progress-fill-opacity',
+      'progress-fill-expired-opacity', 'surface', 'focus-ring'];
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, ''); // comments name tokens too
+    for (const name of PUBLIC) {
+      expect(code, name).toMatch(new RegExp(`var\\(\\s*--wac-${name}\\b`));
+      expect(code, name).not.toMatch(new RegExp(`(^|[;{\\s])--wac-${name}\\s*:`));
+    }
   });
 });
