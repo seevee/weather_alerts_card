@@ -19,10 +19,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 33, 33, 33;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.2),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.14),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.12);
       --contrast-bg: #f0f0f0;
       --contrast-label-color: rgba(0, 0, 0, 0.45);
       --contrast-sub-color: rgba(0, 0, 0, 0.55);
@@ -39,10 +35,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 225, 225, 225;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.5),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.4),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.3);
       --contrast-bg: #0d1117;
       --contrast-label-color: rgba(255, 255, 255, 0.45);
       --contrast-sub-color: rgba(255, 255, 255, 0.55);
@@ -162,27 +154,8 @@
     import '/dist/weather-alerts-card.js';
     import { ALERTS_CONTRAST_DEMO } from '/scripts/screenshot-fixtures.js';
 
-    // ---- ha-card stub ----
-    class HaCard extends HTMLElement {
-      set header(v) {}
-      constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              background: var(--ha-card-background, var(--card-background-color, white));
-              border-radius: var(--ha-card-border-radius, 12px);
-              box-shadow: var(--ha-card-box-shadow);
-              overflow: hidden;
-            }
-          </style>
-          <slot></slot>
-        `;
-      }
-    }
-    customElements.define('ha-card', HaCard);
+    // ha-card: the shared stand-in, see scripts/screenshot-ha-card.js.
+    import '/scripts/screenshot-ha-card.js';
 
     // ---- ha-icon stub ----
     class HaIcon extends HTMLElement {

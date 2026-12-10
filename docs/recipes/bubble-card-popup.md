@@ -70,6 +70,7 @@ card_mod:
       --wac-alert-border: none;
       --wac-alert-shadow: none;
       --ha-card-box-shadow: none;
+      --ha-card-border-width: 0;
     }
 ```
 

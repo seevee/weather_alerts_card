@@ -19,10 +19,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 33, 33, 33;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.2),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.14),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.12);
       --canvas-bg: #f0f0f0;
       --label-color: rgba(0, 0, 0, 0.45);
       --group-color: rgba(0, 0, 0, 0.62);
@@ -41,10 +37,6 @@
       --info-color: #4f86f7;
       --text-primary-color: #ffffff;
       --rgb-primary-text-color: 225, 225, 225;
-      --ha-card-box-shadow:
-        0px 2px 1px -1px rgba(0, 0, 0, 0.5),
-        0px 1px 1px 0px rgba(0, 0, 0, 0.4),
-        0px 1px 3px 0px rgba(0, 0, 0, 0.3);
       --canvas-bg: #0d1117;
       --label-color: rgba(255, 255, 255, 0.45);
       --group-color: rgba(255, 255, 255, 0.68);
@@ -213,48 +205,8 @@
   <script type="module">
     import '/dist/weather-alerts-card.js';
 
-    // ---- ha-card stub ----
-    class HaCard extends HTMLElement {
-      // Mirror real ha-card: render a header bar when a non-empty header is set,
-      // so title-vs-content interactions (e.g. the compact corner dot) are
-      // represented rather than silently dropped.
-      set header(v) {
-        if (!this._h) return;
-        this._h.textContent = v || '';
-        this._h.style.display = v ? 'block' : 'none';
-      }
-      constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              background: var(--ha-card-background, var(--card-background-color, white));
-              /* Real ha-card sets this; without it slotted text falls back to
-                 the browser default (black) and reads as illegible on the dark
-                 canvas. Keep in sync so screenshots represent production. */
-              color: var(--primary-text-color);
-              border-radius: var(--ha-card-border-radius, 12px);
-              box-shadow: var(--ha-card-box-shadow);
-              overflow: hidden;
-            }
-            .card-header {
-              display: none;
-              padding: 12px 16px 16px;
-              font-size: 24px;
-              font-weight: 400;
-              line-height: 1.2;
-              color: var(--primary-text-color);
-            }
-          </style>
-          <div class="card-header"></div>
-          <slot></slot>
-        `;
-        this._h = this.shadowRoot.querySelector('.card-header');
-      }
-    }
-    customElements.define('ha-card', HaCard);
+    // ha-card: the shared stand-in, see scripts/screenshot-ha-card.js.
+    import '/scripts/screenshot-ha-card.js';
 
     // ---- ha-icon stub ----
     class HaIcon extends HTMLElement {
