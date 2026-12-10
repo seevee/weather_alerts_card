@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import type { Connection } from 'home-assistant-js-websocket';
-import type { LooseConfig } from './types';
 
 import { WeatherAlertsCard, resolveDeviceAlertEntities } from '../src/weather-alerts-card';
 import { DISMISSALS_CHANGED_EVENT, storageKey } from '../src/dismissal';
@@ -141,7 +140,7 @@ describe('resolveDeviceAlertEntities', () => {
 // Reach into the card's privates to keep test surface contained while still
 // exercising the real wiring of setConfig → _getAllEntities → render.
 type CardInternals = Omit<WeatherAlertsCard, never> & {
-  setConfig(config: LooseConfig): void;
+  setConfig(config: WeatherAlertsCardConfig): void;
   _config?: WeatherAlertsCardConfig;
   _registryEntries: EntityRegistryDisplayEntry[] | null;
   _dismissals: Map<string, DismissalRecord>;
@@ -211,7 +210,7 @@ describe('WeatherAlertsCard._getAllEntities', () => {
     expect(card._getAllEntities()).toEqual([ALERT_A, ALERT_B, ALERT_C]);
   });
 
-  it('tolerates an empty-string `entity` (defensive — old YAML)', () => {
+  it('tolerates an empty-string `entity` (the editor wrote one on a cleared picker until 4.0)', () => {
     const card = makeCard();
     card.setConfig({
       type: 'custom:weather-alerts-card',
@@ -303,7 +302,7 @@ async function flushAsync(): Promise<void> {
 }
 
 async function mountCard(
-  config: LooseConfig,
+  config: WeatherAlertsCardConfig,
   hass: HomeAssistant,
   preview?: boolean,
 ): Promise<{ card: CardInternals; cleanup: () => void }> {

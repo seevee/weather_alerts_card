@@ -12,6 +12,7 @@ import type { HomeAssistant, WeatherAlertsCardConfig, EntityRegistryDisplayEntry
 // the dismissal and registry subscriptions aligned with the config.
 
 type EditorInternals = Omit<WeatherAlertsCardEditor, never> & {
+  _isEntityMismatch(): boolean;
   _config: WeatherAlertsCardConfig;
   _showPreview: boolean;
   _subscribedDismissalsScope: string;
@@ -138,11 +139,28 @@ describe('_entityChanged', () => {
     expect(events[0]).not.toHaveProperty('entities');
   });
 
-  it('clears entity to an empty string on an empty selection', () => {
+  // An empty selection used to write entity: ''. A device picked afterwards
+  // carried it along, so device cards saved a key that meant nothing.
+  it('deletes entity on an empty selection, as every other field does', () => {
     const { editor, events } = makeEditor({ entities: ['sensor.b'] });
     editor._entityChanged(selector([]));
-    expect(events[0].entity).toBe('');
+    expect(events[0]).not.toHaveProperty('entity');
     expect(events[0]).not.toHaveProperty('entities');
+  });
+
+  it('reports no entity mismatch for a config with no entity at all', () => {
+    const { editor } = makeEditor({ device: 'dev-1' });
+    delete (editor._config as { entity?: string }).entity;
+    expect(editor._isEntityMismatch()).toBe(false);
+    // With one: an entity whose state the card cannot read is a mismatch.
+    const other = makeEditor({ entity: 'sensor.unrelated' }, makeHass({ 'sensor.unrelated': { state: '1', attributes: {} } }));
+    expect(other.editor._isEntityMismatch()).toBe(true);
+  });
+
+  it('keeps the device when the entity is cleared, and writes no entity key', () => {
+    const { editor, events } = makeEditor({ device: 'dev-1' });
+    editor._entityChanged(selector([]));
+    expect(events[0]).toEqual({ type: 'custom:weather-alerts-card', device: 'dev-1' });
   });
 
   it('leaves visibility alone unless hideNoAlerts is on', () => {
@@ -283,7 +301,7 @@ async function flushAsync(): Promise<void> {
 
 async function mountEditor(config: Partial<WeatherAlertsCardConfig>, hass: HomeAssistant) {
   const editor = document.createElement('weather-alerts-card-editor') as unknown as EditorInternals;
-  editor.setConfig({ type: 'custom:weather-alerts-card', ...config } as WeatherAlertsCardConfig);
+  editor.setConfig({ type: 'custom:weather-alerts-card', ...config });
   editor.hass = hass;
   document.body.appendChild(editor);
   await editor.updateComplete;

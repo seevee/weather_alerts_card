@@ -281,7 +281,7 @@ Then click the Download button, and click Reload when prompted.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `entity` | *(required, unless `device`, `devices` or `sources` is set)* | Alert sensor entity |
+| `entity` | *(required, unless `entities`, `device`, `devices` or `sources` is set)* | Alert sensor entity |
 | `entities` | — | Additional alert entities to merge (e.g. DWD current + advance) |
 | `device` | — | HA `device_id` — auto-discovers all per-alert sensors under that device and re-discovers as alerts come and go. CAP Alerts and NINA both produce this shape. Can be combined with `entity`/`entities` or used on its own. |
 | `devices` | — | Additional device ids, the same shape `entities` gives `entity`. Every CAP Alerts entry is one provider × one scope, so a home zone plus a GPS tracker, or NWS plus GDACS, is two devices. The same alert seen through two devices is shown once; each device that goes dark is named on its own. |

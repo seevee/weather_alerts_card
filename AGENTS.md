@@ -78,7 +78,7 @@ PR pass.
 
 ```typescript
 interface WeatherAlertsCardConfig {
-  entity: string;              // required — e.g. "sensor.nws_alerts_alerts"
+  entity?: string;             // alert sensor, e.g. "sensor.nws_alerts_alerts". At least one of entity / entities / device / devices / sources is required (setConfig throws otherwise)
   entities?: string[];         // additional entities to merge alerts from
   device?: string;             // HA device_id — auto-discovers per-alert sensors under it. Provider-agnostic; CAP Alerts and NINA both produce this shape.
   devices?: string[];          // additional device ids, same shape `entities` gives `entity`; the same alert seen through two devices is collapsed by upstream id (adapters opting in via `stableIds`), and each dark device is named on its own

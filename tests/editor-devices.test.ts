@@ -63,7 +63,7 @@ function makeHass(opts: {
 
 function makeEditor(config: Partial<WeatherAlertsCardConfig>, hass: HomeAssistant = makeHass()): EditorInternals {
   const editor = new WeatherAlertsCardEditor() as unknown as EditorInternals;
-  editor._config = { type: 'custom:weather-alerts-card', entity: '', ...config };
+  editor._config = { type: 'custom:weather-alerts-card', ...config };
   editor.hass = hass;
   return editor;
 }
@@ -88,7 +88,7 @@ function hintText(editor: EditorInternals): { warning: string[]; info: string[] 
 describe('_deviceChanged write path', () => {
   it('writes a single pick to `device` only, byte-identical to before `devices` existed', () => {
     const emitted = fireDevices(makeEditor({}), [DEVICE]);
-    expect(emitted).toEqual({ type: 'custom:weather-alerts-card', entity: '', device: DEVICE });
+    expect(emitted).toEqual({ type: 'custom:weather-alerts-card', device: DEVICE });
     expect(emitted).not.toHaveProperty('devices');
   });
 

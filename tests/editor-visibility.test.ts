@@ -253,7 +253,7 @@ describe('_isManagedCondition', () => {
 describe('editor dismissal scope (device-mode CAP)', () => {
   it('derives the same scope hash the card uses for a device-only config', () => {
     const editor = makeEditor();
-    const config = { type: 'custom:weather-alerts-card', device: 'cap-dev-1' } as WeatherAlertsCardConfig;
+    const config: WeatherAlertsCardConfig = { type: 'custom:weather-alerts-card', device: 'cap-dev-1' };
     editor._config = config;
     // The card writes under scopeHashForConfig(config); the editor must read
     // the identical key, even though there is no `entity`.
@@ -262,7 +262,7 @@ describe('editor dismissal scope (device-mode CAP)', () => {
   });
 
   it('counts dismissals stored under the device scope so restore-all is reachable', () => {
-    const config = { type: 'custom:weather-alerts-card', device: 'cap-dev-1' } as WeatherAlertsCardConfig;
+    const config: WeatherAlertsCardConfig = { type: 'custom:weather-alerts-card', device: 'cap-dev-1' };
     // Simulate the card having dismissed two alerts under its device scope.
     // Fresh lastSeenAt so loadDismissals' 30-day staleness prune doesn't drop them.
     const fresh = Math.floor(Date.now() / 1000);

@@ -188,7 +188,7 @@ describe('distance-from-home row', () => {
     sources: [RFS_SOURCE],
     expandDetails: true,
     ...extra,
-  } as WeatherAlertsCardConfig);
+  });
 
   it('shows the distance in km for a point incident with no radius configured', async () => {
     const { card, cleanup } = await mountCard(rfsConfig(), rfsHass());

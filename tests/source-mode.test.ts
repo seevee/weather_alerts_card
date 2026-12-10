@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import type { LooseConfig } from './types';
 
 import { WeatherAlertsCard } from '../src/weather-alerts-card';
 import { scopeHashForConfig } from '../src/dismissal';
@@ -47,7 +46,7 @@ function makeHass(states: Record<string, { state: string; attributes: Record<str
 }
 
 type CardInternals = Omit<WeatherAlertsCard, never> & {
-  setConfig(config: LooseConfig): void;
+  setConfig(config: WeatherAlertsCardConfig): void;
   _config?: WeatherAlertsCardConfig;
   _getAllEntities(): string[];
   _getAlerts(): WeatherAlert[];

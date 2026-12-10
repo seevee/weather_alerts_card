@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { LooseConfig, Overrides } from './types';
+import type { Overrides } from './types';
 
 import { WeatherAlertsCard } from '../src/weather-alerts-card';
 import { haversineKm } from '../src/utils';
@@ -64,7 +64,7 @@ function makeHass(
 }
 
 type CardInternals = Omit<WeatherAlertsCard, never> & {
-  setConfig(config: LooseConfig): void;
+  setConfig(config: WeatherAlertsCardConfig): void;
   _config?: WeatherAlertsCardConfig;
   _getAlerts(reconcile?: boolean): WeatherAlert[];
 };
@@ -76,7 +76,7 @@ function makeCard(config: Overrides<WeatherAlertsCardConfig>, hass: HomeAssistan
     provider: 'nsw_rfs',
     sources: [RFS_SOURCE],
     ...config,
-  } as LooseConfig);
+  } as WeatherAlertsCardConfig);
   card.hass = hass;
   return card;
 }
