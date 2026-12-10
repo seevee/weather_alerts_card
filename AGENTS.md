@@ -112,7 +112,7 @@ interface WeatherAlertsCardConfig {
   unavailableBehavior?: 'message' | 'compact' | 'hide'; // how a dark source (unavailable/unknown with no parseable alerts) is signalled. With alerts on screen: undefined/'message' names it in a strip above them, 'compact' floats a corner dot. With none, both become a qualified "No active alerts". 'hide': no signal. Any signal keeps the card visible under hideNoAlerts. A stale source (source-health.ts: an nws_alerts 6.9+ sensor whose API Status sibling has been off 2 min) is signalled too, alerts or not, and named "not updating"
   showDetails?: boolean;       // undefined/true: show expandable detail panel; false: hide entirely
   expandDetails?: boolean;     // undefined/false: details collapsed behind toggle; true: details always visible, toggle removed
-  showProvider?: boolean;      // undefined/false: hide provider label; true: show above title
+  showProvider?: boolean;      // undefined: the provider tag on the icon appears once the alerts on screen come from more than one provider (a merged row counts as two); true: always; false: never
   showMetadata?: boolean;      // undefined/true: show metadata grid in details; false: hide
   showDescription?: boolean;   // undefined/true: show description block in details; false: hide
   showInstructions?: boolean;  // undefined/true: show instructions block in details; false: hide

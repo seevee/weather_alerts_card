@@ -363,6 +363,7 @@ export class WeatherAlertsCard extends LitElement {
   // in updated(): one clock read and one feed parse per update.
   private _now = Date.now() / 1000;
   private _alerts: WeatherAlert[] = [];
+  private _showProvider = false;
   // Measured width of the axis lane, in whole 8px steps so a sub-pixel resize
   // never re-renders. 0 until the ResizeObserver has reported. Observed from
   // updated(), never from render.
@@ -433,6 +434,24 @@ export class WeatherAlertsCard extends LitElement {
     super.willUpdate(changed);
     this._now = Date.now() / 1000;
     this._alerts = this._getAlerts(true, this._now);
+    this._showProvider = this._resolveShowProvider(this._alerts);
+  }
+
+  // Whether alerts carry their provider (the tag on the icon, the Source row
+  // in the details). An explicit showProvider wins either way. Left unset, the
+  // provider is shown once the alerts on screen come from more than one: that
+  // is when it tells the reader something. A row two providers were merged
+  // into ("DWD+1") counts as two.
+  private _resolveShowProvider(alerts: readonly WeatherAlert[]): boolean {
+    const set = this._config?.showProvider;
+    if (set !== undefined) return set;
+    const seen = new Set<string>();
+    for (const alert of alerts) {
+      seen.add(alert.provider);
+      for (const other of alert.alsoFrom ?? []) seen.add(other);
+      if (seen.size > 1) return true;
+    }
+    return false;
   }
 
   protected updated(changed: PropertyValues): void {
@@ -2206,7 +2225,7 @@ export class WeatherAlertsCard extends LitElement {
    *  title its width: "DWD + NINA" left a compact row "Tornado of..." and a
    *  timeline row two letters. On the icon it costs nothing, in any layout. */
   private _renderProviderTag(alert: WeatherAlert): TemplateResult | typeof nothing {
-    if (this._config?.showProvider !== true) return nothing;
+    if (!this._showProvider) return nothing;
     // The kept provider first, then every provider whose copy of this alert
     // dedup dropped.
     const codes = [alert.provider, ...(alert.alsoFrom ?? [])]
@@ -2354,7 +2373,7 @@ export class WeatherAlertsCard extends LitElement {
   // providers ("DWD+1"); its tooltip names them, but a wall tablet has no
   // hover. The details spell every source out by its full name.
   private _renderSourceRow(alert: WeatherAlert, lang: string): TemplateResult | typeof nothing {
-    if (this._config?.showProvider !== true) return nothing;
+    if (!this._showProvider) return nothing;
     const names = [alert.provider, ...(alert.alsoFrom ?? [])]
       .map(p => PROVIDER_LABELS[p] || p.toUpperCase());
     return html`

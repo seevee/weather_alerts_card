@@ -126,7 +126,7 @@ When a match leaves two rows of the kept provider (a heat warning that repeats w
 word from one day to the next), nothing is filled, because the card cannot tell which copy
 belongs to which.
 
-With `showProvider` on, a tag on the alert's icon names the provider whose title, text
+When providers are shown (the default once two are on screen, or `showProvider: true`), a tag on the alert's icon names the provider whose title, text
 and times you are reading, and counts any others that carried the same alert: `DWD+1`.
 The expanded details name every source in full: `DWD + NINA`.
 
@@ -151,7 +151,7 @@ Set `deduplicate: false` to see every row from every provider.
 | `progressStyle` | see below | Per-phase progress-bar decoration |
 | `iconBorderStyle` | see below | Per-phase icon-ring border style |
 | `animations` | system | `true`, `false`, or respect `prefers-reduced-motion`. Gates *motion* only |
-| `showProvider` | `false` | Show the provider as a tag on the alert's icon (e.g. NWS). An alert that two providers carried names the kept one and counts the other: `DWD+1` (see [Duplicates across providers](#duplicates-across-providers)) |
+| `showProvider` | *(with more than one provider)* | Show the provider as a tag on the alert's icon (e.g. NWS). Left unset, the tag appears once the alerts on screen come from more than one provider; `true` always shows it, `false` never does. An alert that two providers carried names the kept one and counts the other: `DWD+1` (see [Duplicates across providers](#duplicates-across-providers)) |
 | `timezone` | `'server'` | `'server'` or `'browser'` (the client's local time) |
 
 `colorTheme` picks the palette, `providerColors` lets a published color win. `'nws'`
@@ -550,7 +550,7 @@ interface WeatherAlertsCardConfig {
   hideNoAlerts?: boolean;
   showDetails?: boolean;
   expandDetails?: boolean;     // details always visible, toggle removed
-  showProvider?: boolean;
+  showProvider?: boolean;      // undefined: shown once the alerts on screen come from more than one provider; true: always; false: never
   showMetadata?: boolean;
   showDescription?: boolean;
   showInstructions?: boolean;

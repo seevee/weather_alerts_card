@@ -35,7 +35,6 @@ export type ToggleKey =
   | 'showInstructions'
   | 'showGeometry'
   | 'showMyLocation'
-  | 'showProvider'
   | 'providerColors'
   | 'showSourceLink'
   | 'hideExpired'
@@ -108,7 +107,6 @@ const opts = (prefix: string, ...values: string[]) =>
 
 export const TOGGLE_FIELDS: readonly ToggleField[] = [
   bool('hideTestAlerts', 'filtering', true, 'editor.hide_test_alerts'),
-  bool('showProvider', 'appearance', false, 'editor.show_provider'),
   // Paint each alert in the color its issuer published (ECCC's tag,
   // MeteoAlarm's awareness colour, INMET's hex) over the colorTheme ladder.
   // Off by default so no dashboard changes on upgrade; `colorTheme: eccc`
@@ -282,6 +280,7 @@ export const BESPOKE_LABELS: Readonly<Partial<Record<keyof WeatherAlertsCardConf
   iconBorderStyle: 'editor.icon_border_style',
   tap_action: 'editor.tap_action',
   hideNoAlerts: 'editor.hide_no_alerts',
+  showProvider: 'editor.show_provider',
 };
 
 /** A label fit for a header: the trailing parenthetical every "(optional)" or

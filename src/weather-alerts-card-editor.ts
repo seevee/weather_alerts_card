@@ -883,6 +883,31 @@ export class WeatherAlertsCardEditor extends LitElement {
       : label;
   }
 
+  // showProvider has three states and a switch has two: absent is "when
+  // there is more than one provider", true is always, false is never. A menu
+  // writes all three, and choosing the first deletes the key.
+  private _renderShowProvider(lang: string): TemplateResult {
+    const set = this._config.showProvider;
+    const value = set === undefined ? 'auto' : set ? 'always' : 'never';
+    const write = (choice: string) => {
+      if (choice === value) return;
+      const next = { ...this._config };
+      if (choice === 'auto') delete next.showProvider;
+      else next.showProvider = choice === 'always';
+      this._fireConfigChanged(next);
+    };
+    return this._field(set !== undefined, html`
+      <ha-select
+        .label=${t('editor.show_provider', lang)}
+        .value=${value}
+        @selected=${(ev: CustomEvent) => write(this._selectValue(ev))}
+      >
+        ${(['auto', 'always', 'never'] as const).map(choice =>
+          this._renderSelectItem(choice, this._optionLabel(`editor.show_provider_${choice}`, choice === 'auto', lang)))}
+      </ha-select>
+    `, () => this._resetKeys(['showProvider']));
+  }
+
   private _renderToggle(key: ToggleKey): TemplateResult {
     const field = TOGGLES[key];
     return this._field(isChanged(this._config, key), this._renderSwitch(
@@ -1136,7 +1161,7 @@ export class WeatherAlertsCardEditor extends LitElement {
       ${this._renderSelect('colorTheme')}
       ${this._renderToggle('providerColors')}
       ${this._renderSelect('fontSize')}
-      ${this._renderToggle('showProvider')}
+      ${this._renderShowProvider(lang)}
       ${this._renderToggle('animations')}
       ${this._renderStylingGroup(lang)}
     `;

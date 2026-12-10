@@ -106,7 +106,9 @@ describe('panel layout', () => {
       'Reflow alert text (strip hard line breaks)', 'Deduplicate alerts', 'Deduplicate headlines',
     ]);
     expect(switchLabels(byPanel.source)).toEqual([]);
-    expect(switchLabels(byPanel.appearance)).toContain('Show provider label');
+    // Three states (absent, always, never), so a menu and not a switch.
+    expect(selectLabels(byPanel.appearance)).toContain('Show provider label');
+    expect(switchLabels(byPanel.appearance)).not.toContain('Show provider label');
   });
 
   it.each([
