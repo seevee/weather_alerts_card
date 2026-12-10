@@ -107,8 +107,11 @@ describe('timeline structure', () => {
       expect(ticks.length).toBeLessThanOrEqual(8);
       // A tick drops its text only to make room for an edge-hung neighbour or
       // the now head's time label.
-      const laneW = r.querySelector('.timeline-axis .timeline-lane')!.getBoundingClientRect().width;
-      const nearNow = (t: Element) => Math.abs(pct((t as HTMLElement).style.left) - 100 / 9) < (52 / laneW) * 100;
+      // The card measures the lane in 8 px steps and writes `left` to three
+      // decimals, so the check does the same: on the raw width a tick sitting
+      // one label from now failed for a minute and a half, four times a day.
+      const laneW = Math.round(r.querySelector('.timeline-axis .timeline-lane')!.getBoundingClientRect().width / 8) * 8;
+      const nearNow = (t: Element) => Math.abs(pct((t as HTMLElement).style.left) - 100 / 9) < (52 / laneW) * 100 + 0.001;
       for (const t of ticks) {
         if (!t.classList.contains('quiet')) expect(t.textContent.trim()).not.toBe('');
       }
