@@ -123,6 +123,12 @@ which the MeteoAlarm feed only carries at district level.
 
 ### NINA (German civil protection)
 
+NINA's civil-protection messages get their own icons: drinking water, smoke, fire, a
+bomb disposal, an evacuation, a power cut, a dead emergency line, and so on. NINA passes
+no hazard code through, so the card reads the hazard off the German headline. A message
+it cannot place gets a megaphone, or a police badge when it comes from the police.
+Weather warnings relayed from DWD keep their weather icons.
+
 NINA is the BBK's national warning app. It carries far more than weather: DWD storm and
 heat warnings, LHP flood warnings, and MoWaS / KATWARN / BIWAPP civil-protection messages
 (evacuations, hazmat, utility outages) all arrive on the same feed.
