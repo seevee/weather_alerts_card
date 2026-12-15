@@ -285,8 +285,26 @@ describe('BomAdapter on a bureau_of_meteorology 2.0 sensor', () => {
     expect(adapter.parseAlerts(v2({ title: 'Heatwave warning', severity_code: null }))[0].severityInferred).toBe(true);
   });
 
-  it('reads the state from area_state_code', () => {
+  it('uses sub_title for the area, the state code without one', () => {
     expect(adapter.parseAlerts(v2())[0].areaDesc).toBe('NSW');
+    expect(adapter.parseAlerts(v2({ sub_title: 'Queensland' }))[0].areaDesc).toBe('Queensland');
+    expect(adapter.parseAlerts(v2({
+      sub_title: '<p>Noosa and parts of Gympie and Somerset Council Areas.</p>\n<p></p>',
+    }))[0].areaDesc).toBe('Noosa and parts of Gympie and Somerset Council Areas.');
+  });
+
+  it('links the warning\'s own page from the product id and kind', () => {
+    expect(adapter.parseAlerts(v2())[0].url)
+      .toBe('https://www.bom.gov.au/warning/severe-thunderstorm-warning/IDN21033');
+    // An API code the integration did not map back to a name.
+    expect(adapter.parseAlerts(v2({ id: 'IDQ21013', type: 'WHW' }))[0].url)
+      .toBe('https://www.bom.gov.au/warning/heatwave-warning/IDQ21013');
+  });
+
+  it('links the landing page for a kind with no page, or an id that is no product code', () => {
+    const landing = 'https://www.bom.gov.au/weather-and-climate/warnings-and-alerts';
+    expect(adapter.parseAlerts(v2({ type: 'WTC' }))[0].url).toBe(landing);
+    expect(adapter.parseAlerts(v2({ id: 'x/../y' }))[0].url).toBe(landing);
   });
 
   it('decodes entities and drops inline tags in a one-line field', () => {
@@ -311,6 +329,62 @@ describe('BomAdapter on a bureau_of_meteorology 2.0 sensor', () => {
     }))[0];
     expect(a.description).toBe('<p>Storms near A &amp; B.</p>');
     expect(a.instruction).toBe('<ul><li>Move <b>indoors</b>.</li></ul>');
+  });
+});
+
+// ha_bom_australia 2.x reads the same API and reshapes it: `type` and
+// `warning_group_type` are both a slug of the title, `state` keeps its old
+// name, and severity_code is dropped. Captured from a live sensor.
+describe('BomAdapter on an ha_bom_australia 2.x sensor', () => {
+  const adapter = new BomAdapter();
+  const attrs = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    warnings: [{
+      id: 'IDN21013',
+      title: 'Heatwave warning',
+      type: 'heatwave_warning',
+      warning_group_type: 'heatwave_warning',
+      phase: 'new',
+      issue_time: '2026-12-15T04:03:59Z',
+      expiry_time: '2026-12-16T10:03:59Z',
+      sub_title: 'New South Wales',
+      state: 'NSW',
+      ...over,
+    }],
+    attribution: 'Data provided by the Australian Bureau of Meteorology',
+  });
+
+  it('reads the live shape', () => {
+    expect(adapter.canHandle(attrs())).toBe(true);
+    expect(adapter.parseAlerts(attrs())[0]).toMatchObject({
+      event: 'Heatwave warning',
+      areaDesc: 'New South Wales',
+      phase: 'New',
+      severity: 'minor',
+      severityInferred: true,
+      url: 'https://www.bom.gov.au/warning/heatwave-warning/IDN21013',
+    });
+  });
+
+  it('finds the kind inside a type slugged from a long title', () => {
+    const a = adapter.parseAlerts(attrs({
+      id: 'IDN36632',
+      title: 'Final Flood Warning for the Paroo River (NSW)',
+      type: 'final_flood_warning_for_the_paroo_river_nsw',
+      warning_group_type: 'final_flood_warning_for_the_paroo_river_nsw',
+      sub_title: 'at Willara Crossing and Wanaaring',
+    }))[0];
+    expect(a.url).toBe('https://www.bom.gov.au/warning/flood-warning/IDN36632');
+    expect(a.areaDesc).toBe('at Willara Crossing and Wanaaring');
+  });
+
+  it('splits the same marked-up title', () => {
+    const a = adapter.parseAlerts(attrs({
+      title: '<p>Detailed Severe Thunderstorm Warning</p> <p>for LARGE HAILSTONES</p>',
+      type: 'p_detailed_severe_thunderstorm_warning_p_p_for_large_hailstones_p',
+    }))[0];
+    expect(a.event).toBe('Detailed Severe Thunderstorm Warning');
+    expect(a.headline).toBe('for LARGE HAILSTONES');
+    expect(a.severity).toBe('severe');
   });
 });
 
