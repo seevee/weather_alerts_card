@@ -360,3 +360,29 @@ describe('cardStyles public tokens', () => {
     }
   });
 });
+
+// One frame, plain rows (#468): the divider between two alerts is the only
+// thing that marks where one ends, so nothing inside a row may look like it.
+describe('cardStyles row hierarchy', () => {
+  const css = cardStyles.cssText;
+
+  it('stops the line above "Read Details" at the text gutters', () => {
+    // Edge to edge it computed to the same 1px line as the alert divider.
+    expect(css).not.toMatch(/\.alert-details-section\s*{[^}]*border-top/);
+    expect(css).toMatch(/\.alert-details-section::before\s*{[^}]*margin:\s*0 16px;[^}]*background:\s*var\(--divider-color\)/);
+    // The alert divider itself still runs the full width.
+    expect(css).toMatch(/\.alert-card \+ \.alert-card\s*{[^}]*border-top:/);
+  });
+
+  it('sets the title line-height on the row, where it takes effect', () => {
+    // .alert-title is an inline span: its own line-height never spaced two
+    // wrapped lines, the row's inherited one did.
+    expect(css).toMatch(/\.title-row\s*{[^}]*line-height:\s*1\.2/);
+  });
+
+  it('puts the icon beside the title in a narrow card', () => {
+    const narrow = css.slice(css.indexOf('@container wac (max-width: 280px)'));
+    expect(narrow).toMatch(/ha-card:not\(\.compact\):not\(\.timeline\) \.alert-header-row\s*{[^}]*align-items:\s*flex-start/);
+    expect(narrow).toMatch(/ha-card \.alert-details-section::before\s*{[^}]*margin:\s*0 8px 0 12px/);
+  });
+});

@@ -374,7 +374,10 @@ export const cardStyles = css`
   .info-box { flex-grow: 1; min-width: 0; }
   .alert-title, .alert-headline, .area-desc-text { overflow-wrap: break-word; }
 
-  .title-row { margin-bottom: 4px; }
+  /* line-height belongs on the row: the title is an inline span, so its own
+     value never set the distance between two wrapped lines. They sat 22.4px
+     apart at any size, as far from each other as from the area line below. */
+  .title-row { margin-bottom: 4px; line-height: 1.2; }
   .alert-title {
     font-size: calc(1.15rem * var(--wac-scale, 1));
     font-weight: 600;
@@ -649,8 +652,17 @@ export const cardStyles = css`
 
   /* --- DETAILS (custom toggle, not native <details>) --- */
   .alert-details-section {
-    border-top: 1px solid var(--divider-color);
     background: rgba(var(--rgb-primary-text-color), 0.02);
+  }
+  /* The line above the toggle stops at the text gutters. Edge to edge it was
+     the same line as the divider between two alerts, and with one frame and
+     no boxes that divider is the only thing that says where an alert ends. */
+  .alert-details-section::before {
+    content: "";
+    display: block;
+    height: 1px;
+    margin: 0 16px;
+    background: var(--divider-color);
   }
 
   .details-summary {
@@ -1755,9 +1767,13 @@ export const cardStyles = css`
      countdown on its own line under the two clock times so the three never
      share one. The detail pop-up is outside ha-card and keeps its own width. */
   @container wac (max-width: 280px) {
+    /* The icon sits at the top, beside the title. The text column wraps to
+       several times the icon's height here, and centered on it the icon
+       ended up level with the badges. */
     ha-card:not(.compact):not(.timeline) .alert-header-row {
       padding: 10px 8px 10px 12px;
       gap: 8px;
+      align-items: flex-start;
     }
     ha-card:not(.compact):not(.timeline) .icon-box {
       width: calc(36px * var(--wac-scale, 1));
@@ -1801,6 +1817,9 @@ export const cardStyles = css`
     }
     ha-card .details-summary {
       padding: 10px 8px 10px 12px;
+    }
+    ha-card .alert-details-section::before {
+      margin: 0 8px 0 12px;
     }
 
     /* Compact: the countdown moves under the title, as the timeline's gutter
