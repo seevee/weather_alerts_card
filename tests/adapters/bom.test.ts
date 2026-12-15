@@ -253,13 +253,18 @@ describe('BomAdapter on a bureau_of_meteorology 2.0 sensor', () => {
     expect(adapter.canHandle({ warnings: [{ id: 'x', issue_time: '2026-12-15T04:56:00Z' }] })).toBe(false);
   });
 
-  it('takes the markup out of the title', () => {
+  it('reads a marked-up title as the name and its phenomena line', () => {
     const a = adapter.parseAlerts(v2())[0];
-    const title = 'Detailed Severe Thunderstorm Warning for INTENSE RAINFALL, DAMAGING WINDS and LARGE HAILSTONES';
-    expect(a.event).toBe(title);
-    expect(a.headline).toBe(title);
+    expect(a.event).toBe('Detailed Severe Thunderstorm Warning');
+    expect(a.headline).toBe('for INTENSE RAINFALL, DAMAGING WINDS and LARGE HAILSTONES');
     expect(a.severity).toBe('severe');
     expect(a.phase).toBe('Updated');
+  });
+
+  it('keeps a one-paragraph title whole, with the title as its headline', () => {
+    const a = adapter.parseAlerts(v2({ title: '<p>Severe Weather Warning</p>\n<p></p>' }))[0];
+    expect(a.event).toBe('Severe Weather Warning');
+    expect(a.headline).toBe('Severe Weather Warning');
   });
 
   it('labels a first issue, which 2.0 calls "alert", as New', () => {

@@ -344,6 +344,9 @@ export interface BomWarning {
   // bureau_of_meteorology 2.0 only: the new API's codes for the warning at
   // this location, e.g. ["EXT", "SEV"] on a heatwave warning.
   severity_code?: string[];
+  // Not a feed field: the second paragraph of a marked-up 2.0 title, which is
+  // BoM's phenomena line ("for DAMAGING WINDS and LARGE HAILSTONES").
+  headline?: string;
 }
 
 // Raw ECCC alert shape published by the HACS environment_canada custom

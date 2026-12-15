@@ -42,7 +42,7 @@ function bomSeverityAndLabel(title: string, type: string, groupType: string): { 
 // bureau_of_meteorology 2.0 reads BoM's new API, which marks up some titles:
 // "<p>Detailed Severe Thunderstorm Warning</p> <p>for INTENSE RAINFALL…</p>"
 // (#494). A title is bound as text, so the tags showed. This is for the
-// one-line fields only: tags go, the entities plain wording can carry are
+// one-line fields only (a title goes through titleParts() first): tags go, the entities plain wording can carry are
 // decoded, paragraphs run together. Description and advice are left as sent,
 // the card renders those through sanitizeAlertHtml() and keeps their markup.
 const ENTITIES: Record<string, string> = {
@@ -63,6 +63,15 @@ function plainLine(text: string): string {
     })
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// A marked-up title is two things in one field: the warning's name, then a
+// paragraph of its own for the phenomena ("for INTENSE RAINFALL, DAMAGING
+// WINDS and LARGE HAILSTONES", the API's phenomena_summary). The name is the
+// event and the rest is the headline, as the card lays out every other feed.
+function titleParts(raw: string): { title: string; headline: string } {
+  const [title = '', ...rest] = raw.split(/<\/?p\b[^>]*>|<br\s*\/?>/i).map(part => plainLine(part).trim()).filter(Boolean);
+  return { title, headline: rest.join(' ') };
 }
 
 function bomTitle(warning: BomWarning): string {
@@ -97,6 +106,7 @@ function bomWarning(v: unknown): BomWarning | null {
     .filter((c): c is string => typeof c === 'string')
     .map(c => c.toUpperCase());
   const areaId = s('area_id');
+  const { title, headline } = titleParts(s('title'));
   return {
     id,
     ...(areaId ? { area_id: areaId } : {}),
@@ -105,7 +115,7 @@ function bomWarning(v: unknown): BomWarning | null {
     advice: s('advice'),
     instructions: s('instructions'),
     type: s('type'),
-    title: line('title'),
+    title,
     short_title: line('short_title'),
     // 2.0 renamed the state code and has no area_id.
     state: s('state') || s('area_state_code'),
@@ -114,6 +124,7 @@ function bomWarning(v: unknown): BomWarning | null {
     expiry_time: s('expiry_time'),
     phase: s('phase'),
     ...(codes.length ? { severity_code: codes } : {}),
+    ...(headline ? { headline } : {}),
   };
 }
 
@@ -189,7 +200,7 @@ export class BomAdapter implements AlertAdapter {
       description: w.description || '',
       instruction: w.advice || w.instructions || '',
       url: bomUrl(w),
-      headline: w.short_title || title,
+      headline: w.headline || w.short_title || title,
       areaDesc: w.area_name || w.state || '',
       zones: w.area_id ? [w.area_id.toUpperCase()] : [],
       eventCode: '',
