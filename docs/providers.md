@@ -476,7 +476,7 @@ not set it for that source.
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
 | NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
-| BoM | card adapter (`bureau_of_meteorology`, `ha_bom_australia`) | none | — | no | Inferred from title and type, with a tilde; BoM's own `severity_code` tier on bureau_of_meteorology 2.0 | Absent | S, X. Z hides everything, BoM's new API has no zone codes |
+| BoM | card adapter (`bureau_of_meteorology`, `ha_bom_australia`) | none | — | no | BoM's own `severity_code` when it names a tier (`EXT`, `SEV`; bureau_of_meteorology 2.0 only), no tilde. Otherwise inferred from the title, then the type; always tilde | Absent | S, X. Z and E hide everything: BoM's new API has no zone codes, and the adapter sets no event code |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
 | NINA, built-in | card adapter (`nina`), from an action on HA 2026.11+: `nina.get_details`, card 3.10 and later | none | NINA publishes no geometry | no | Raw CAP `severity`, never marked (the integration substitutes `Unknown`) | Absent | S. X where the warning carries an expiry |
