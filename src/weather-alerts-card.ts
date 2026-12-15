@@ -139,6 +139,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   inmet: 'INMET',
   nina: 'NINA',
   msn: 'MSN Weather',
+  geosphere: 'GeoSphere',
 };
 
 const PROVIDER_SHORT: Record<string, string> = {
@@ -154,6 +155,7 @@ const PROVIDER_SHORT: Record<string, string> = {
   inmet: 'INMET',
   nina: 'NINA',
   msn: 'MSN',
+  geosphere: 'GSA',
 };
 
 // Domains whose entities issue a command rather than report data, so they are
@@ -2645,7 +2647,7 @@ w.customCards.push({
   type: 'weather-alerts-card',
   name: 'Weather Alerts Card',
   preview: true,
-  description: 'Weather and hazard alerts from eleven integrations (NWS, ECCC, MeteoAlarm, DWD, MeteoSwiss, NINA, NSW RFS, INMET, BoM, PirateWeather, CAP Alerts), rendered one way: severity color, time progress, the agency\'s text, and a map where the feed has one.',
+  description: 'Weather and hazard alerts from NWS, ECCC, MeteoAlarm, DWD, MeteoSwiss, GeoSphere, NINA, NSW RFS, INMET, BoM, PirateWeather, MSN Weather and CAP Alerts, rendered one way: severity color, time progress, the agency\'s text, and a map where the feed has one.',
 });
 
 declare global {

@@ -71,6 +71,18 @@ describe('getAdapter', () => {
     expect(adapter.provider).toBe('pirateweather');
   });
 
+  it('returns GeoSphere adapter for explicit geosphere provider', () => {
+    expect(getAdapter('geosphere', {}).provider).toBe('geosphere');
+  });
+
+  it('auto-detects a GeoSphere level sensor, and leaves its count sensor alone', () => {
+    const attribution = 'Data provided by GeoSphere Austria';
+    const level = { attribution, device_class: 'enum', options: ['none', 'yellow', 'orange', 'red'] };
+    expect(getAdapter(undefined, level).provider).toBe('geosphere');
+    expect(canHandleAny(level)).toBe(true);
+    expect(canHandleAny({ attribution, state_class: 'measurement' })).toBe(false);
+  });
+
   it('returns MSN adapter for explicit msn provider', () => {
     const adapter = getAdapter('msn', {});
     expect(adapter.provider).toBe('msn');

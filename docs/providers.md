@@ -17,6 +17,7 @@ below lists the ones that are actually tested.
 | INMET | Brazil | [sigrist/inmet](https://github.com/sigrist/inmet) |
 | PirateWeather | Global | [Pirate-Weather/pirate-weather-ha](https://github.com/Pirate-Weather/pirate-weather-ha) |
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
+| GeoSphere | Austria | Built-in [geosphere_austria_warnings](https://www.home-assistant.io/integrations/geosphere_austria_warnings/), Home Assistant 2026.12 and later — see [below](#geosphere-austria) |
 | CAP Alerts | Multi-region | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) |
 
 ## How auto-detection works
@@ -133,8 +134,9 @@ entities:
 
 The adapter only reads the flat `warning_count` / `warning_N` shape, so any source you can
 reshape into it works with `provider: dwd`. The [GeoSphere Austria
-recipe](./recipes/geosphere-austria) does exactly that for Austrian municipality warnings,
-which the MeteoAlarm feed only carries at district level.
+recipe](./recipes/geosphere-austria) does exactly that for Austrian municipality warnings
+on a Home Assistant older than 2026.12. From 2026.12 the card reads the built-in
+integration directly, see [GeoSphere (Austria)](#geosphere-austria).
 
 ### NINA (German civil protection)
 
@@ -302,6 +304,43 @@ alerts are area warnings, so they have no incident marker, distance row, or
 type: custom:weather-alerts-card
 entity: sensor.pirateweather_alerts
 ```
+
+### GeoSphere (Austria)
+
+```yaml
+type: custom:weather-alerts-card
+entity: sensor.wien_active_warning_level
+entities:
+  - sensor.wien_advance_warning_level
+```
+
+From card **4.0**, on Home Assistant **2026.12** or later, the built-in
+[geosphere_austria_warnings](https://www.home-assistant.io/integrations/geosphere_austria_warnings/)
+integration works with no extra setup. It names its entities after the municipality, so
+yours will differ from the example. Warnings are per municipality, one level finer than
+the district-level MeteoAlarm feed.
+
+The integration publishes two level sensors per location. Each shows a single warning,
+the one it ranks first, and no text. The full lists come from its `get_warnings` action,
+which the card calls for you: the active sensor gets every warning in force and the
+advance sensor every warning still ahead, with GeoSphere's own text, impacts and
+recommendations. List both sensors to see both. The two count sensors hold nothing the
+card reads.
+
+The card asks when the warning a sensor shows changes, and every 15 minutes while it
+stands. A second warning that arrives behind an unchanged first one therefore appears
+within 15 minutes, not at once. If the call fails, the sensor shows as an unavailable
+source and the card tries again after five minutes. That is also what you see on a Home
+Assistant older than 2026.12, which has the sensors and no action. The
+[GeoSphere Austria recipe](./recipes/geosphere-austria) covers those installs.
+
+The integration asks GeoSphere for English text, whatever language Home Assistant is set
+to. The event name is the title line of the warning; an automatic thunderstorm warning
+has no title, only a sentence ("Expect Thunderstorms."), so it is named from its type
+with the sentence as the headline. `eventCodes` matches the warning type (`storm`,
+`rain`, `snow`, `black_ice`, `thunderstorm`, `heat`, `cold`). For German text, use the
+[recipe](./recipes/geosphere-austria) or [CAP Alerts](https://github.com/seevee/cap_alerts)
+with its GeoSphere provider.
 
 ### MSN Weather
 
@@ -487,6 +526,7 @@ not set it for that source.
 | INMET | card adapter (`geo_location`, `inmet`) | bbox | The alert's published affected-area bounds | no | Raw `severity` text; the colour fallback is tilde | Absent | S, X |
 | PirateWeather | card adapter | none | — | no | Raw `severity`; tilde when empty or unknown | Absent | S, X |
 | MSN Weather | card adapter (`msn_weather`) | none | — | no | Raw `significance` code (R, O, Y, B), else the `severity` or `level` text; tilde when neither is recognised | Absent | S, X |
+| GeoSphere, built-in | card adapter (`geosphere_austria_warnings`), from an action on HA 2026.12+: `get_warnings`, card 4.0 and later | none | — | no | Raw `level` (yellow moderate, orange severe, red extreme) | Absent | E (the warning type: `storm`, `rain`, `snow`, `black_ice`, `thunderstorm`, `heat`, `cold`), S, X |
 | CAP Alerts: NWS | cap_alerts (zone, GPS, tracker) | polygon or none | The warning's own polygon on storm-based warnings; zone-based alerts carry no shape, only `geocodes.UGC` | no | VTEC significance (warning severe, watch moderate, advisory minor; tornado and extreme-wind warnings extreme), else CAP; never marked | Raw CAP | Z (UGC, SAME), E (`parameters.NationalWeatherService`, `parameters.SAME`; the 1.x `event_code_*` keys still read), S, X |
 | CAP Alerts: ECCC | cap_alerts (province, GPS, tracker) | polygon | Severe thunderstorm and tornado warnings: the forecaster-drawn threat area; everything else the union of the zone polygons | rare (zero-radius circles) | Raw CAP; never marked | Raw CAP | Z (CLC, SGC), S, X. E hides everything: the CAP-CP event code lives in `parameters` |
 | CAP Alerts: MeteoAlarm | cap_alerts (country, region, GPS, tracker) | none in practice | Feeds publish EMMA region codes, not polygons (0 across ~5,900 areas sampled) | no | Awareness colour (yellow moderate, orange severe, red extreme), else CAP; never marked. The colour also drives the `meteoalarm` palette | Raw CAP | Z (EMMA_ID, NUTS), S, X. E hides everything |

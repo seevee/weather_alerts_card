@@ -10,6 +10,7 @@ import {
 } from '../src/action-details';
 import { NinaAdapter } from '../src/adapters/nina';
 import { EcccAdapter } from '../src/adapters/eccc';
+import { GeoSphereAdapter } from '../src/adapters/geosphere';
 import type { HassEntity, HomeAssistant, WeatherAlert } from '../src/types';
 
 // NINA on HA 2026.11+: the slot carries `id` alone and the warning comes from
@@ -379,3 +380,115 @@ describe('action details: core Environment Canada', () => {
   });
 });
 
+
+// Core `geosphere_austria_warnings` (2026.12): two level sensors that show one
+// warning each, the lists behind `get_warnings`.
+describe('action details: core GeoSphere Austria', () => {
+  const ACTIVE = 'sensor.wien_active_warning_level';
+  const ADVANCE = 'sensor.wien_advance_warning_level';
+  const ENTRY = '01M9GEOSPHEREENTRY00000000';
+  const ATTRIBUTION = 'Data provided by GeoSphere Austria';
+  const OPTIONS = ['none', 'yellow', 'orange', 'red'];
+  const record = (warningId: number, type: string, level: string): Record<string, unknown> => ({
+    warning_id: warningId,
+    change_id: 1,
+    course_id: 1,
+    type,
+    level,
+    start: '2026-12-12T06:00:00+00:00',
+    end: '2026-12-13T06:00:00+00:00',
+    text: `Warnung ${warningId} von Sa, 12.12.2026 07:00 bis So, 13.12.2026 07:00`,
+    impacts: '',
+    recommendations: '',
+    meteo_text: 'Kräftiger Schneefall.',
+    update_reason: '',
+  });
+  const showing = (warningId: number, type = 'snow', level = 'orange'): HassEntity => ({
+    state: level,
+    attributes: {
+      type, level, warning_id: warningId,
+      start: '2026-12-12T06:00:00+00:00', end: '2026-12-13T06:00:00+00:00',
+      device_class: 'enum', options: OPTIONS, attribution: ATTRIBUTION,
+    },
+  });
+  const empty = (): HassEntity => ({ state: 'none', attributes: { device_class: 'enum', options: OPTIONS, attribution: ATTRIBUTION } });
+
+  type Message = Record<string, unknown>;
+  function makeGeoSphere(states: Record<string, HassEntity>, respond: () => Promise<unknown>): { hass: HomeAssistant; send: ReturnType<typeof vi.fn<(m: Message) => Promise<unknown>>> } {
+    const send = vi.fn<(m: Message) => Promise<unknown>>().mockImplementation((m) => {
+      if (m['type'] === 'config/entity_registry/get') {
+        const key = String(m['entity_id']).includes('advance') ? 'advance_warning_level' : 'active_warning_level';
+        return Promise.resolve({ config_entry_id: ENTRY, translation_key: key });
+      }
+      return respond();
+    });
+    const entities = Object.fromEntries(Object.keys(states).map(id => [id, { entity_id: id, platform: 'geosphere_austria_warnings' }]));
+    return { hass: { states, entities, connection: { sendMessagePromise: send } } as unknown as HomeAssistant, send };
+  }
+  const calls = (send: { mock: { calls: Message[][] } }, type: string): Message[] =>
+    send.mock.calls.map(c => c[0]).filter(m => m['type'] === type);
+
+  beforeEach(() => resetActionDetails());
+
+  it('keys a level sensor on its warning and leaves an empty bucket alone', () => {
+    expect(actionDetailKey(showing(5001))).toMatch(/^geosphere:5001\|snow\|orange\|/);
+    expect(actionDetailKey(showing(5002))).not.toBe(actionDetailKey(showing(5001)));
+    expect(actionDetailKey(empty())).toBeNull();
+  });
+
+  it('fetches by config entry and hands each level sensor its own list', async () => {
+    const states = { [ACTIVE]: showing(5001), [ADVANCE]: showing(5003, 'storm', 'yellow') };
+    const { hass, send } = makeGeoSphere(states, () => Promise.resolve({
+      response: {
+        active_warnings: [record(5001, 'snow', 'orange'), record(5002, 'black_ice', 'yellow')],
+        advance_warnings: [record(5003, 'storm', 'yellow')],
+      },
+    }));
+    requestActionDetails(hass, [ACTIVE, ADVANCE]);
+    await settle();
+    await settle();
+
+    expect(calls(send, 'config/entity_registry/get')).toHaveLength(2);
+    expect(calls(send, 'call_service')).toEqual([{
+      type: 'call_service',
+      domain: 'geosphere_austria_warnings',
+      service: 'get_warnings',
+      service_data: { config_entry_id: ENTRY },
+      return_response: true,
+    }]);
+
+    const adapter = new GeoSphereAdapter();
+    // The sensor shows one warning; the list behind it holds both.
+    const active = adapter.parseAlerts(actionAttributes(ACTIVE, states[ACTIVE]));
+    expect(active.map(a => a.id.split('_')[1])).toEqual(['5001', '5002']);
+    expect(active[0]?.description).toBe('Kräftiger Schneefall.');
+    const advance = adapter.parseAlerts(actionAttributes(ADVANCE, states[ADVANCE]));
+    expect(advance.map(a => a.id.split('_')[1])).toEqual(['5003']);
+
+    requestActionDetails(hass, [ACTIVE, ADVANCE]); // answered: nothing more is sent
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks nothing for an empty bucket', () => {
+    const states = { [ACTIVE]: empty() };
+    const { hass, send } = makeGeoSphere(states, () => Promise.resolve({ response: {} }));
+    requestActionDetails(hass, [ACTIVE]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  // Home Assistant before 2026.12 has the sensors and no action, and the
+  // action raises while the integration's last poll stands failed.
+  it('leaves the sensor without a list when the action fails', async () => {
+    const states = { [ACTIVE]: showing(5001) };
+    const { hass } = makeGeoSphere(states, () => Promise.reject(new Error('Action not found')));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    requestActionDetails(hass, [ACTIVE]);
+    await settle();
+    await settle();
+    warn.mockRestore();
+
+    expect(new GeoSphereAdapter().parseAlerts(actionAttributes(ACTIVE, states[ACTIVE]))).toEqual([]);
+    // Still keyed, so the card reads the sensor as a dark source.
+    expect(actionDetailKey(states[ACTIVE])).not.toBeNull();
+  });
+});
