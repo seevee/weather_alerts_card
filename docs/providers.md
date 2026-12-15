@@ -68,12 +68,15 @@ provider: bom
 
 Cancelled warnings are filtered out. Severity is **inferred** from the warning type and
 group rather than provided — BoM carries no CAP severity field — so badges render with a
-tilde (`~Moderate`). Phase badges (New, Updated, Renewed) come from the feed's lifecycle
-field. `issue_time` is used as the onset, since BoM issues warnings when the threat is
-already imminent.
+tilde (`~Moderate`). The exception is bureau_of_meteorology 2.0, whose `severity_code`
+is read when it names a tier (`EXT`, `SEV`): that badge is BoM's own and has no tilde.
+Phase badges (New, Updated, Renewed) come from the feed's lifecycle field. `issue_time`
+is used as the onset, since BoM issues warnings when the threat is already imminent.
 
-`area_id` maps to `zones` for filtering. Both tested integrations pass it through from
-BoM's warnings list.
+`area_id` maps to `zones` for filtering, on the integrations that pass it through from
+BoM's warnings list: ha_bom_australia and bureau_of_meteorology 1.x. bureau_of_meteorology
+2.0 reads BoM's new API, which has no `area_id`, so a `zones` filter hides every warning
+there. Markup in a 2.0 title (`<p>`) is removed.
 
 The warnings list carries no warning text, only titles, times and the lifecycle phase,
 so with either tested integration the detail panel has no description or instructions
@@ -461,7 +464,7 @@ not set it for that source.
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
 | NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
-| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group; always tilde | Absent | S, X. Z (`area_id`) |
+| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group, with a tilde; BoM's own `severity_code` tier on bureau_of_meteorology 2.0 | Absent | S, X. Z (`area_id`) |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
 | NINA, built-in | card adapter (`nina`), from an action on HA 2026.11+: `nina.get_details`, card 3.10 and later | none | NINA publishes no geometry | no | Raw CAP `severity`, never marked (the integration substitutes `Unknown`) | Absent | S. X where the warning carries an expiry |

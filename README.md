@@ -629,7 +629,7 @@ Geometry is a tier: **polygon** (fetched out of band by `geometry_ref`, with `bb
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
 | NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
-| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group; always tilde | Absent | S, X. Z (`area_id`) |
+| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group, with a tilde; BoM's own `severity_code` tier on bureau_of_meteorology 2.0 | Absent | S, X. Z (`area_id`) |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
 | NINA, built-in | card adapter (`nina`), from an action on HA 2026.11+: `nina.get_details`, card 3.10 and later | none | NINA publishes no geometry | no | Raw CAP `severity`, never marked (the integration substitutes `Unknown`) | Absent | S. X where the warning carries an expiry |

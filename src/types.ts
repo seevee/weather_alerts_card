@@ -341,6 +341,9 @@ export interface BomWarning {
   description?: string;
   advice?: string;          // BoM's safety advice, the instruction slot
   instructions?: string;    // fallback for `advice`
+  // bureau_of_meteorology 2.0 only: the new API's codes for the warning at
+  // this location, e.g. ["EXT", "SEV"] on a heatwave warning.
+  severity_code?: string[];
 }
 
 // Raw ECCC alert shape published by the HACS environment_canada custom

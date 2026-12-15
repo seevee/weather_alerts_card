@@ -1,8 +1,19 @@
 import { AlertAdapter, AlertProvider, AlertSeverity, BomWarning, WeatherAlert } from '../types';
 import { parseTimestamp } from '../utils';
 
-// Parse severity and human-readable label from the title first (most specific),
-// then type, then warning_group_type.
+// BoM's own severity codes, where the sensor carries them (bureau_of_meteorology
+// 2.0, `severity_code`). Only the two that name a tier are read. A heatwave
+// warning is titled "Heatwave warning" and says severe or extreme nowhere
+// else. The rest seen on the feed (STR strong wind, STD, SECURITE, BLWMIN
+// below minor flood, CAN) are not a tier, and the title decides as before.
+function bomCodeSeverity(codes: string[]): { severity: AlertSeverity; label: string } | null {
+  if (codes.includes('EXT')) return { severity: 'extreme', label: 'Extreme' };
+  if (codes.includes('SEV')) return { severity: 'severe', label: 'Severe' };
+  return null;
+}
+
+// Without a code: severity and human-readable label from the title first (most
+// specific), then type, then warning_group_type.
 // BoM titles embed severity: "Major Flood Warning", "Minor Flood Warning",
 // "Moderate Flood Warning", "Severe Thunderstorm Warning", etc.
 function bomSeverityAndLabel(title: string, type: string, groupType: string): { severity: AlertSeverity; label: string } {
@@ -28,6 +39,32 @@ function bomSeverityAndLabel(title: string, type: string, groupType: string): { 
   return { severity: 'minor', label: gtLabel };
 }
 
+// bureau_of_meteorology 2.0 reads BoM's new API, which marks up some titles:
+// "<p>Detailed Severe Thunderstorm Warning</p> <p>for INTENSE RAINFALL…</p>"
+// (#494). A title is bound as text, so the tags showed. This is for the
+// one-line fields only: tags go, the entities plain wording can carry are
+// decoded, paragraphs run together. Description and advice are left as sent,
+// the card renders those through sanitizeAlertHtml() and keeps their markup.
+const ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+};
+
+function plainLine(text: string): string {
+  if (!text.includes('<') && !text.includes('&')) return text;
+  return text
+    .replace(/<!--[\s\S]*?-->|<\/?[a-z][^>]*>/gi, ' ')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name: string) => {
+      const n = name.toLowerCase();
+      if (n.startsWith('#')) {
+        const code = n[1] === 'x' ? parseInt(n.slice(2), 16) : parseInt(n.slice(1), 10);
+        return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      }
+      return ENTITIES[n] ?? match;
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function bomTitle(warning: BomWarning): string {
   return warning.title || warning.short_title || warning.type.replace(/_/g, ' ');
 }
@@ -51,29 +88,38 @@ function bomWarning(v: unknown): BomWarning | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
   const s = (k: string): string => (typeof o[k] === 'string' ? o[k] : '');
+  const line = (k: string): string => plainLine(s(k));
   const id = s('id');
   if (!id) return null;
+  // A list on the warnings list, a bare string on BoM's detail records.
+  const rawCodes: unknown = o['severity_code'];
+  const codes = (Array.isArray(rawCodes) ? rawCodes as unknown[] : [rawCodes])
+    .filter((c): c is string => typeof c === 'string')
+    .map(c => c.toUpperCase());
   const areaId = s('area_id');
   return {
     id,
     ...(areaId ? { area_id: areaId } : {}),
-    area_name: s('area_name'),
+    area_name: line('area_name'),
     description: s('description'),
     advice: s('advice'),
     instructions: s('instructions'),
     type: s('type'),
-    title: s('title'),
-    short_title: s('short_title'),
-    state: s('state'),
+    title: line('title'),
+    short_title: line('short_title'),
+    // 2.0 renamed the state code and has no area_id.
+    state: s('state') || s('area_state_code'),
     warning_group_type: s('warning_group_type'),
     issue_time: s('issue_time'),
     expiry_time: s('expiry_time'),
     phase: s('phase'),
+    ...(codes.length ? { severity_code: codes } : {}),
   };
 }
 
 const PHASE_LABELS: Record<string, string> = {
   new: 'New',
+  alert: 'New',     // bureau_of_meteorology 2.0 lowercases the API's "Alert"
   update: 'Updated',
   renewal: 'Renewed',
   upgrade: 'Upgraded',
@@ -100,9 +146,14 @@ export class BomAdapter implements AlertAdapter {
       return typeof attributes['attribution'] === 'string'
         && (attributes['attribution']).toLowerCase().includes('bureau of meteorology');
     }
+    // bureau_of_meteorology 1.x and ha_bom_australia send warning_group_type.
+    // 2.0 (BoM's new API) has none and keeps the API's own time field beside
+    // issue_time. Without that second arm a 2.0 sensor went undetected the
+    // moment it held a warning, and the card showed no alerts.
     const first: unknown = warnings[0];
     return typeof first === 'object' && first !== null
-      && 'warning_group_type' in first && 'issue_time' in first;
+      && 'issue_time' in first
+      && ('warning_group_type' in first || 'issue_datetime_utc' in first);
   }
 
   parseAlerts(attributes: Record<string, unknown>): WeatherAlert[] {
@@ -120,7 +171,8 @@ export class BomAdapter implements AlertAdapter {
     const expiryTs = parseTimestamp(w.expiry_time);
     const title = bomTitle(w);
 
-    const { severity, label: severityLabel } = bomSeverityAndLabel(title, w.type, w.warning_group_type);
+    const coded = bomCodeSeverity(w.severity_code ?? []);
+    const { severity, label: severityLabel } = coded ?? bomSeverityAndLabel(title, w.type, w.warning_group_type);
 
     return {
       id: w.id,
@@ -143,7 +195,8 @@ export class BomAdapter implements AlertAdapter {
       eventCode: '',
       provider: 'bom',
       phase: bomPhaseLabel(w.phase),
-      severityInferred: true,
+      // A coded tier is BoM's own; anything else is read out of the wording.
+      severityInferred: !coded,
       certaintyInferred: false,
     };
   }

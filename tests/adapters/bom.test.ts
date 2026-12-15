@@ -221,6 +221,94 @@ describe('BomAdapter', () => {
   });
 });
 
+// bureau_of_meteorology 2.0 reads BoM's new API: no warning_group_type,
+// short_title, area_id or state, and markup in some titles (#494). The shape
+// is the integration's mapped list item, the title the one in the report.
+describe('BomAdapter on a bureau_of_meteorology 2.0 sensor', () => {
+  const adapter = new BomAdapter();
+  const v2 = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    warnings: [{
+      id: 'IDN21033',
+      issue_datetime_utc: '2026-12-15T04:56:00Z',
+      expires_datetime_utc: '2026-12-15T07:56:00Z',
+      issue_time: '2026-12-15T04:56:00Z',
+      expiry_time: '2026-12-15T07:56:00Z',
+      title: '<p>Detailed Severe Thunderstorm Warning</p> <p>for INTENSE RAINFALL, DAMAGING WINDS and LARGE HAILSTONES</p>',
+      sub_title: null,
+      severity_code: ['STD'],
+      issue_type: 'Update',
+      phase: 'update',
+      type: 'severe_thunderstorm_warning',
+      area_state_code: 'NSW',
+      ...over,
+    }],
+    attribution: 'Data provided by the Australian Bureau of Meteorology',
+  });
+
+  it('detects the sensor while it holds a warning', () => {
+    expect(adapter.canHandle(v2())).toBe(true);
+  });
+
+  it('still refuses a warnings list that is not BoM-shaped', () => {
+    expect(adapter.canHandle({ warnings: [{ id: 'x', issue_time: '2026-12-15T04:56:00Z' }] })).toBe(false);
+  });
+
+  it('takes the markup out of the title', () => {
+    const a = adapter.parseAlerts(v2())[0];
+    const title = 'Detailed Severe Thunderstorm Warning for INTENSE RAINFALL, DAMAGING WINDS and LARGE HAILSTONES';
+    expect(a.event).toBe(title);
+    expect(a.headline).toBe(title);
+    expect(a.severity).toBe('severe');
+    expect(a.phase).toBe('Updated');
+  });
+
+  it('labels a first issue, which 2.0 calls "alert", as New', () => {
+    expect(adapter.parseAlerts(v2({ issue_type: 'Alert', phase: 'alert' }))[0].phase).toBe('New');
+  });
+
+  it('takes the tier from severity_code when it names one', () => {
+    const heat = (codes: unknown) => adapter.parseAlerts(v2({ title: 'Heatwave warning', type: 'heatwave_warning', severity_code: codes }))[0];
+    expect(heat(['SEV'])).toMatchObject({ severity: 'severe', severityLabel: 'Severe', severityInferred: false });
+    expect(heat(['EXT', 'SEV'])).toMatchObject({ severity: 'extreme', severityInferred: false });
+    expect(heat('sev').severity).toBe('severe');
+  });
+
+  it('falls back to the title for a code that names no tier', () => {
+    expect(adapter.parseAlerts(v2())[0]).toMatchObject({ severity: 'severe', severityInferred: true });
+    const marine = adapter.parseAlerts(v2({ title: 'Marine Wind Warning', type: 'marine_wind_warning', severity_code: ['STR'] }))[0];
+    expect(marine).toMatchObject({ severity: 'minor', severityInferred: true });
+    expect(adapter.parseAlerts(v2({ title: 'Heatwave warning', severity_code: null }))[0].severityInferred).toBe(true);
+  });
+
+  it('reads the state from area_state_code', () => {
+    expect(adapter.parseAlerts(v2())[0].areaDesc).toBe('NSW');
+  });
+
+  it('decodes entities and drops inline tags in a one-line field', () => {
+    const a = adapter.parseAlerts(v2({
+      title: 'Flood Watch &amp; Act <b>Hawkesbury</b> &#8211; Nepean',
+      area_name: '<p>Metropolitan</p>\n<p></p>',
+    }))[0];
+    expect(a.event).toBe('Flood Watch & Act Hawkesbury \u2013 Nepean');
+    expect(a.areaDesc).toBe('Metropolitan');
+  });
+
+  it('leaves a title without markup as sent', () => {
+    expect(adapter.parseAlerts(v2({ title: 'Winds < 40 km/h, gusts > 60' }))[0].event)
+      .toBe('Winds < 40 km/h, gusts > 60');
+  });
+
+  // The card renders body text through sanitizeAlertHtml(), markup included.
+  it('passes description and advice through with their markup', () => {
+    const a = adapter.parseAlerts(v2({
+      description: '<p>Storms near A &amp; B.</p>',
+      advice: '<ul><li>Move <b>indoors</b>.</li></ul>',
+    }))[0];
+    expect(a.description).toBe('<p>Storms near A &amp; B.</p>');
+    expect(a.instruction).toBe('<ul><li>Move <b>indoors</b>.</li></ul>');
+  });
+});
+
 // Review finding 7: parsing runs inside the card's render, so a malformed
 // warning must degrade, never throw.
 describe('BomAdapter on a malformed feed', () => {
