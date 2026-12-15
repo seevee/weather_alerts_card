@@ -60,10 +60,9 @@ checkbox, which appears only when a matching integration is installed.
 
 ::: warning `zones` hides everything on providers that carry no zone codes
 Zone lists are populated by CAP Alerts (UGC, SAME, EMMA_ID, NUTS and any other geocode
-scheme) and BoM (`area_id`, e.g. `NSW_FL049`). **Alerts with no matching zone are
-hidden**, so setting `zones` on a
-provider that carries none hides every alert. The recommended NWS integration does not
-emit zone codes.
+scheme). **Alerts with no matching zone are hidden**, so setting `zones` on a provider
+that carries none hides every alert. The recommended NWS integration does not emit zone
+codes, and neither does BoM's new API.
 :::
 
 `minSeverity` never hides an alert whose severity is unknown or unclassified — those are
@@ -443,15 +442,13 @@ type: custom:weather-alerts-card
 entity: sensor.nws_alerts_alerts
 ```
 
-**BoM with a title and zone filtering**
+**BoM with a title**
 
 ```yaml
 type: custom:weather-alerts-card
 entity: sensor.sydney_warnings
 provider: bom
 title: Weather Alerts
-zones:
-  - NSW_FL049
 ```
 
 **NWS official colors, compact, sorted by severity**

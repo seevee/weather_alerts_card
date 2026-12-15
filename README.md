@@ -24,7 +24,7 @@ is the same material with more room to breathe, plus per-provider setup detail.
 - **Phase badges** — lifecycle indicators where the feed carries one: New, Continued, Extended on NWS (NWS Alerts 6.9+), New, Updated, Renewed on BoM
 - **Compact layout** — collapsed single-row alerts with progress bars that expand on tap
 - **Timeline layout** — every alert as a bar on one shared time axis, so overlapping and back-to-back alerts read at a glance; a tap opens the detail pop-up
-- **Zone filtering** — show only alerts for specific zone codes (CAP Alerts geocodes, BoM `area_id`); see the `zones` note for provider support
+- **Zone filtering** — show only alerts for specific zone codes (CAP Alerts geocodes); see the `zones` note for provider support
 - **Dismissable alerts** — optional per-alert dismiss (button or swipe) with undo and a restore-all control, stored browser-locally
 - **Broken-source safety badge** — when a configured sensor goes unavailable/unknown, or NWS Alerts stops reaching the NWS API, a degraded indicator names the broken source instead of silently showing "no alerts" (a dead feed is never treated as proof of safety) (`unavailableBehavior`)
 - **Sort order** — default, onset time, severity, or distance from your reference point
@@ -247,7 +247,7 @@ Then click the Download button, and click Reload when prompted.
 | `sources` | — | Feed `source` attribute values to auto-collect (e.g. `['nsw_rural_fire_service_feed']`). Harvests **every** entity whose `source` attribute matches, re-scanning each render so per-incident entities appear and vanish with the live feed — no volatile `geo_location.*` ids to hand-list. Independent of `provider` (each collected entity still auto-detects its adapter). Can be used on its own or combined with `entity`/`entities`/`device`. |
 | `provider` | auto-detect | `'nws'`, `'bom'`, `'meteoalarm'`, `'dwd'`, `'nina'`, `'meteoswiss'`, `'eccc'`, `'nsw_rfs'`, `'inmet'`, `'pirateweather'`, `'msn'`, `'cap'` |
 | `title` | — | Card header title |
-| `zones` | — | Restrict to specific zone codes, matched against each alert's zone list. Populated by CAP Alerts (UGC/SAME/EMMA_ID/NUTS and any other geocode scheme) and BoM (`area_id`, e.g. `NSW_FL049`). The recommended NWS integration doesn't emit zone codes, so this doesn't apply to it. **Alerts with no matching zone are hidden**, so setting `zones` on a provider that carries none hides everything |
+| `zones` | — | Restrict to specific zone codes, matched against each alert's zone list. Populated by CAP Alerts (UGC/SAME/EMMA_ID/NUTS and any other geocode scheme). The recommended NWS integration doesn't emit zone codes, and neither does BoM's new API, so this doesn't apply to them. **Alerts with no matching zone are hidden**, so setting `zones` on a provider that carries none hides everything |
 | `sortOrder` | `'default'` | `'default'`, `'onset'`, `'severity'`, `'distance'`. The `'distance'` option lists incidents nearest your reference point first (HA home, or `myLocationEntity`); area warnings have no distance and sort ahead of every point incident, since they already cover the reference point, then severity and onset break ties; with no reference point it behaves as `'default'`. The `'onset'` option uses the severity of an event to break ties between events with the same onset timestamp. |
 | `minSeverity` | `'all'` | `'all'`, `'minor'`, `'moderate'`, `'severe'`, `'extreme'`. Alerts whose severity is unknown/unclassified are always shown, regardless of this threshold |
 | `hideTestAlerts` | `true` | Hide alerts explicitly marked as tests, regardless of severity; set `false` to show them. Supports NWS Alerts (`Status: Test`) and CAP Alerts (`status: Test`); other integrations are unaffected. |
@@ -299,14 +299,12 @@ type: custom:weather-alerts-card
 entity: sensor.nws_alerts_alerts
 ```
 
-**BoM with title and zone filtering**
+**BoM with a title**
 ```yaml
 type: custom:weather-alerts-card
 entity: sensor.sydney_warnings
 provider: bom
 title: Weather Alerts
-zones:
-  - NSW_FL049
 ```
 
 **NWS official colors, compact, sorted by severity**
@@ -588,7 +586,7 @@ Geometry is a tier: **polygon** (fetched out of band by `geometry_ref`, with `bb
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
 | NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
-| BoM | card adapter (`bureau_of_meteorology`) | none | — | no | Inferred from title, type and group; always tilde | Absent | S, X. Z (`area_id`) |
+| BoM | card adapter (`bureau_of_meteorology`, `ha_bom_australia`) | none | — | no | BoM's own `severity_code` when it names a tier (`EXT`, `SEV`; bureau_of_meteorology 2.0 only), no tilde. Otherwise inferred from the title, then the type; always tilde | Absent | S, X. Z and E hide everything: BoM's new API has no zone codes, and the adapter sets no event code |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
 | NINA, built-in | card adapter (`nina`), from an action on HA 2026.11+: `nina.get_details`, card 3.10 and later | none | NINA publishes no geometry | no | Raw CAP `severity`, never marked (the integration substitutes `Unknown`) | Absent | S. X where the warning carries an expiry |

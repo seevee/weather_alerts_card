@@ -311,25 +311,34 @@ export interface NwsAlert {
   };
 }
 
-// Raw BoM warning shape from the bureau_of_meteorology integration
+// A BoM warning as the adapter reads it, from bureau_of_meteorology or
+// ha_bom_australia. Both moved to BoM's new API in their 2.x releases; the
+// table in adapters/bom.ts says which fields each API carries.
 export interface BomWarning {
-  id: string;
-  area_id?: string;         // e.g. "NSW_FL049" — geographic zone identifier, from BoM's warnings list
-  type: string;             // e.g. "severe_thunderstorm_warning", "flood_warning"
-  title: string;            // Full warning title
-  short_title: string;      // Abbreviated title
-  state: string;            // Australian state code, e.g. "NSW"
-  warning_group_type: string; // "major" or "minor"
+  id: string;               // new API: the product code, "IDN36503". Old: "NSW_FL049_IDN36503"
+  type: string;             // "flood_warning"; an unmapped new-API code ("WFL") or a slug of the title on some sensors
+  title: string;            // the warning's name, markup removed
   issue_time: string;       // ISO 8601 timestamp
   expiry_time: string;      // ISO 8601 timestamp
-  phase: string;            // "new", "update", "renewal", "downgrade", "upgrade", "final", "cancelled"
-  // Text fields neither tested integration sends (BoM's warnings list has
-  // none), read when a sensor carries them, e.g. one parsed from BoM's
-  // product XML (#446).
+  phase: string;            // "new" / "alert", "update", "renewal", "downgrade", "upgrade", "final", "cancelled"
+  state: string;            // Australian state code, e.g. "NSW" (new API: area_state_code)
+  // New API only.
+  sub_title?: string;       // the area in words: "Queensland", "at Willara Crossing and Wanaaring"
+  severity_code?: string[]; // bureau_of_meteorology only: BoM's codes at this location, e.g. ["EXT", "SEV"]
+  // Old API only.
+  area_id?: string;         // e.g. "NSW_FL049", the zone the `zones` filter matches
+  short_title: string;      // abbreviated title
+  warning_group_type: string; // "major" or "minor"
+  // Text fields neither integration sends (BoM's warnings list has none),
+  // read when a sensor carries them, e.g. one parsed from BoM's product XML
+  // (#446).
   area_name?: string;       // the area_id's display name, e.g. "Metropolitan"
   description?: string;
   advice?: string;          // BoM's safety advice, the instruction slot
   instructions?: string;    // fallback for `advice`
+  // Not a feed field: the second paragraph of a marked-up title, which is
+  // BoM's phenomena line ("for DAMAGING WINDS and LARGE HAILSTONES").
+  headline?: string;
 }
 
 // Raw ECCC alert shape published by the HACS environment_canada custom
