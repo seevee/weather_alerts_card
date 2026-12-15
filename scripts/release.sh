@@ -169,6 +169,22 @@ fi
 
 STABLE_TAGS=(--tag-pattern "^v[0-9]+\.[0-9]+\.[0-9]+$")
 
+# A prerelease's notes must also not see a tag that is outside the history
+# being released. An off-main patch (v3.13.1, cut from v3.13.0 while main was
+# on the 4.0 alphas) leaves a tag newer than the last alpha, and git-cliff
+# starts "unreleased" at the newest tag it knows: the 4.0.0-alpha.4 notes
+# restated alpha.3, alpha.2 and alpha.1. Naming the reachable tags, plus the
+# one being cut, keeps the range at the previous tag on this history.
+#
+# This goes on the prerelease notes and nowhere else. The GA notes and
+# CHANGELOG.md keep STABLE_TAGS as they are (see above for what sharing a
+# pattern between surfaces did).
+reachable_tags() {
+  local merged
+  merged=$(git tag --merged "$1" | grep -E '^v[0-9]' | sed 's/\./\\./g' | paste -sd'|' -)
+  echo "^(${merged:+$merged|}${2//./\\.})\$"
+}
+
 # The release surface asks GitHub who is contributing for the first time
 # (cliff.toml [remote.github]). It works unauthenticated; gh's token lifts
 # the rate limit.
@@ -179,6 +195,7 @@ NOTES_FLAGS=()
 
 if [[ "$VERSION" =~ -(alpha|beta|rc)\. ]]; then
   IS_PRERELEASE=true
+  NOTES_FLAGS+=(--tag-pattern "$(reachable_tags "$BASE_REF" "v$VERSION")")
 else
   NOTES_FLAGS+=("${STABLE_TAGS[@]}")
 fi

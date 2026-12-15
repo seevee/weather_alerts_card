@@ -67,8 +67,13 @@ fi
 export GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
 
 if [ "$PRERELEASE" = true ]; then
+  # Only the tags in this history, the same set release.sh seeds the PR body
+  # from. A newer tag outside it (an off-main patch) made --latest restate
+  # every prerelease since the last GA.
+  REACHABLE=$(git tag --merged HEAD | grep -E '^v[0-9]' | sed 's/\./\\./g' | paste -sd'|' -)
   NOTES=$(CLIFF_SURFACE=release npx git-cliff \
     --config cliff.toml \
+    --tag-pattern "^(${REACHABLE})\$" \
     --latest \
     --strip header)
 else
