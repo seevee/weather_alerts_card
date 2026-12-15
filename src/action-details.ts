@@ -1,13 +1,14 @@
 import type { HassEntity, HomeAssistant } from './types';
 import { isStrippedNinaSlot } from './adapters/nina';
 import { ECCC_CORE_LISTS, coreEcccAlertsKey, fromCoreEcccAlert } from './adapters/eccc';
+import { GEOSPHERE_LISTS, GEOSPHERE_WARNINGS_KEY, geosphereWarningKey } from './adapters/geosphere';
 
 // Alert data that an integration serves through an action instead of entity
 // attributes (#403, #205).
 //
 // The card asks for it here, outside render, and hands the answer to the
 // adapter as if it were the entity's attributes, so each adapter parses one
-// shape whichever way the alert arrived. Two sources today:
+// shape whichever way the alert arrived. Three sources today:
 //
 //   - NINA on Home Assistant 2026.11+. The warning slot carries `id` alone;
 //     `nina.get_details` returns the rest under the attribute names the
@@ -15,6 +16,9 @@ import { ECCC_CORE_LISTS, coreEcccAlertsKey, fromCoreEcccAlert } from './adapter
 //   - Core `environment_canada`. Its count sensors carry alert titles only;
 //     `get_alerts` returns the full records, renamed here into the list the
 //     ECCC adapter already reads.
+//   - Core `geosphere_austria_warnings` on Home Assistant 2026.12+. Its level
+//     sensors carry one warning each and no text; `get_warnings` returns the
+//     active and the advance list, and each sensor is handed its own.
 //
 // State is shared on purpose. Every card on a dashboard uses one answer per
 // alert, and a card rebuilt by a view change starts with the text already in
@@ -93,6 +97,14 @@ const SOURCES: ActionSource[] = [
       return alerts === null ? null : `eccc:${alerts}`;
     },
     fetch: fetchEcccAlerts,
+  },
+  {
+    platform: 'geosphere_austria_warnings',
+    key: (entity) => {
+      const warning = geosphereWarningKey(entity.attributes);
+      return warning === null ? null : `geosphere:${warning}`;
+    },
+    fetch: fetchGeoSphereWarnings,
   },
 ];
 
@@ -230,16 +242,19 @@ async function fetchNinaDetails(hass: HomeAssistant, entityIds: string[]): Promi
   return overlay;
 }
 
-// Core ECCC: `get_alerts` is addressed by config entry and returns all five
-// lists. The entity registry says which entry a sensor belongs to and which
-// list it counts (its translation key), so each sensor gets its own list and
-// two sensors of one location never double up. One call per config entry.
-async function fetchEcccAlerts(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
-  const overlay: Overlay = {};
-  const conn = hass.connection;
-  if (!conn) return overlay;
-
+// Some actions are addressed by config entry and return several lists. The
+// entity registry says which entry a sensor belongs to and which list it
+// stands for (its translation key), so each sensor gets its own list and two
+// sensors of one location never double up. Entities the registry cannot place
+// are left out, which counts as a failed call.
+async function groupByConfigEntry(
+  hass: HomeAssistant,
+  entityIds: string[],
+  lists: Record<string, string>,
+): Promise<Map<string, { entityId: string; list: string }[]>> {
   const byEntry = new Map<string, { entityId: string; list: string }[]>();
+  const conn = hass.connection;
+  if (!conn) return byEntry;
   await Promise.all(entityIds.map(async (entityId) => {
     try {
       const entry = await conn.sendMessagePromise<{ config_entry_id?: string | null; translation_key?: string | null }>({
@@ -247,7 +262,7 @@ async function fetchEcccAlerts(hass: HomeAssistant, entityIds: string[]): Promis
         entity_id: entityId,
       });
       const list = entry?.translation_key;
-      if (!entry?.config_entry_id || !list || !(list in ECCC_CORE_LISTS)) return;
+      if (!entry?.config_entry_id || !list || !(list in lists)) return;
       const members = byEntry.get(entry.config_entry_id);
       if (members) members.push({ entityId, list });
       else byEntry.set(entry.config_entry_id, [{ entityId, list }]);
@@ -255,7 +270,14 @@ async function fetchEcccAlerts(hass: HomeAssistant, entityIds: string[]): Promis
       console.warn('weather-alerts-card: entity registry lookup failed', entityId, err);
     }
   }));
+  return byEntry;
+}
 
+// Core ECCC: `get_alerts` returns all five lists, one per count sensor. One
+// call per config entry.
+async function fetchEcccAlerts(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
+  const overlay: Overlay = {};
+  const byEntry = await groupByConfigEntry(hass, entityIds, ECCC_CORE_LISTS);
   await Promise.all([...byEntry].map(async ([configEntryId, members]) => {
     const response = await callForResponse(hass, 'environment_canada', 'get_alerts', {
       service_data: { config_entry_id: configEntryId },
@@ -265,6 +287,27 @@ async function fetchEcccAlerts(hass: HomeAssistant, entityIds: string[]): Promis
       const items = response[list];
       if (!Array.isArray(items)) continue;
       overlay[entityId] = { alerts: items.filter(isRecord).map(item => fromCoreEcccAlert(item, list)) };
+    }
+  }));
+  return overlay;
+}
+
+// Core GeoSphere Austria: `get_warnings` returns `active_warnings` and
+// `advance_warnings`, one per level sensor. One call per config entry. The
+// action raises while the integration's last poll stands failed, which leaves
+// the sensors out and so dark.
+async function fetchGeoSphereWarnings(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
+  const overlay: Overlay = {};
+  const byEntry = await groupByConfigEntry(hass, entityIds, GEOSPHERE_LISTS);
+  await Promise.all([...byEntry].map(async ([configEntryId, members]) => {
+    const response = await callForResponse(hass, 'geosphere_austria_warnings', 'get_warnings', {
+      service_data: { config_entry_id: configEntryId },
+    });
+    if (!response) return;
+    for (const { entityId, list } of members) {
+      const items = response[GEOSPHERE_LISTS[list] ?? ''];
+      if (!Array.isArray(items)) continue;
+      overlay[entityId] = { [GEOSPHERE_WARNINGS_KEY]: items.filter(isRecord) };
     }
   }));
   return overlay;

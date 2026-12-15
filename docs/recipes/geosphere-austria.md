@@ -2,10 +2,17 @@
 
 [GeoSphere Austria](https://www.geosphere.at/) (formerly ZAMG) issues its weather warnings per
 **municipality** — one level finer than the MeteoAlarm feed the card already covers for Austria,
-which stops at district level. There is no GeoSphere adapter in the card, and the built-in
-`geosphere_austria_warnings` integration cannot feed one: its level sensors carry the attributes
-of a single selected warning and no warning text, so a municipality with an orange thunderstorm
-and a yellow rain warning at the same time can only ever render one of them.
+which stops at district level.
+
+::: tip Home Assistant 2026.12 and later
+From card 4.0 the built-in `geosphere_austria_warnings` integration works directly, with every
+warning and its text. See [GeoSphere (Austria)](../providers#geosphere-austria). This recipe is
+for older installs, and for anyone who wants the raw API fields in their own sensor.
+:::
+
+Before 2026.12 the built-in integration cannot feed the card: its level sensors carry the
+attributes of a single selected warning and no warning text, so a municipality with an orange
+thunderstorm and a yellow rain warning at the same time can only ever render one of them.
 
 The way in is the [DWD adapter](../providers#dwd-germany), which reads a flat `warning_count` /
 `warning_1`…`warning_N` shape. GeoSphere's open Warn API gives you the full list, the German
