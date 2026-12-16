@@ -158,15 +158,17 @@ export function actionAttributes(entityId: string, entity: HassEntity): Record<s
 }
 
 /**
- * True when the entity's source answers even with nothing to report and an
- * answer for its current key is in hand, so an empty parse is a quiet source,
- * not a dark one. False for every other entity, which keeps the "live warning
- * with no details yet" reading of the older sources.
+ * True when the entity's source answers even with nothing to report, an
+ * answer for its current key is in hand, and the last call for that key did
+ * not fail, so an empty parse is a quiet source, not a dark one. A failed
+ * re-ask keeps the old answer for display, but no longer vouches for "nothing".
+ * False for every other entity, which keeps the "live warning with no details
+ * yet" reading of the older sources.
  */
 export function actionDetailsSettled(entityId: string, entity: HassEntity): boolean {
   const found = sourceFor(entity);
   if (!found?.source.answersWhenQuiet) return false;
-  return cache.get(entityId)?.key === found.key;
+  return cache.get(entityId)?.key === found.key && failures.get(entityId)?.key !== found.key;
 }
 
 /** Be told when an answer arrives or a retry falls due. Returns the unsubscribe. */

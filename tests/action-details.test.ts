@@ -609,6 +609,28 @@ describe('action details: MeteoGal', () => {
     expect(actionDetailsSettled(NOW, showing(1))).toBe(false);
   });
 
+  it('stops vouching for a quiet location once a re-ask fails, until one succeeds', async () => {
+    const states = { [NOW]: empty() };
+    let fail = false;
+    const { hass } = makeMeteoGal(states, () => (fail
+      ? Promise.reject(new Error('Update failed'))
+      : Promise.resolve({ response: { [NOW]: { warnings: [] } } })));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t0 = Date.now();
+    requestActionDetails(hass, [NOW], t0);
+    await settle();
+    expect(actionDetailsSettled(NOW, states[NOW])).toBe(true);
+    fail = true;
+    requestActionDetails(hass, [NOW], t0 + ACTION_REFRESH_MS + 1000);
+    await settle();
+    expect(actionDetailsSettled(NOW, states[NOW])).toBe(false);
+    fail = false;
+    requestActionDetails(hass, [NOW], t0 + ACTION_REFRESH_MS + ACTION_RETRY_MS + 2000);
+    await settle();
+    warn.mockRestore();
+    expect(actionDetailsSettled(NOW, states[NOW])).toBe(true);
+  });
+
   // A quiet "now" sensor keeps its key while tomorrow's warnings arrive, and a
   // card with no alerts runs no clock: the answer wakes the card for the re-ask.
   it('wakes the card when an answer is due again', async () => {
