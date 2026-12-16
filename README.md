@@ -516,7 +516,7 @@ entities:
 type: custom:weather-alerts-card
 entity: sensor.a_coruna_warning_level
 entities:
-  - sensor.coruna_noroeste_mar_warning_level
+  - sensor.coruna_noroeste_mar_warning_level  # a marine zone, if you added one
 colorTheme: meteoalarm
 ```
 

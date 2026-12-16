@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Connection } from 'home-assistant-js-websocket';
 
 import { WeatherAlertsCard, resolveDeviceAlertEntities } from '../src/weather-alerts-card';
 import { DISMISSALS_CHANGED_EVENT, storageKey } from '../src/dismissal';
 import { configuredDevices } from '../src/registry';
+import { requestActionDetails, resetActionDetails } from '../src/action-details';
 import type {
   HomeAssistant,
   EntityRegistryDisplayEntry,
@@ -1058,5 +1059,54 @@ describe('WeatherAlertsCard with multiple devices (#256)', () => {
     await (card as unknown as { updateComplete: Promise<void> }).updateComplete;
     expect(hasEl(card, '.alert-card')).toBe(true);
     cleanup();
+  });
+});
+
+// MeteoGal's action answers for a location even when it has no warning, so an
+// answered empty list is a quiet source. Pending and failed calls stay dark.
+describe('WeatherAlertsCard._brokenSources: MeteoGal', () => {
+  const NOW = 'sensor.a_coruna_warning_level';
+  const MG_DEVICE = '0a1b2c3d4e5f60718293a4b5c6d7e8f9';
+  const quiet = { state: 'none', attributes: { device_class: 'enum', options: ['none', 'yellow', 'orange', 'red'], attribution: 'MeteoGalicia · Xunta de Galicia', friendly_name: 'A Coruña Warning level' } };
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  function mgHass(respond: () => Promise<unknown>): HomeAssistant {
+    const hass = makeHass(
+      [entry(NOW, MG_DEVICE, { platform: 'meteogal' })],
+      { [NOW]: quiet },
+      { [MG_DEVICE]: { id: MG_DEVICE, name: 'A Coruña' } },
+    ) as unknown as Record<string, unknown>;
+    hass['connection'] = { sendMessagePromise: respond };
+    return hass as unknown as HomeAssistant;
+  }
+
+  it('reads an answered empty location as quiet, by entity and by device', async () => {
+    resetActionDetails();
+    const hass = mgHass(() => Promise.resolve({ response: { [NOW]: { warnings: [] } } }));
+    const byEntity = makeCard();
+    byEntity.setConfig({ type: 'custom:weather-alerts-card', entity: NOW });
+    byEntity.hass = hass;
+    const byDevice = makeCard();
+    byDevice.setConfig({ type: 'custom:weather-alerts-card', device: MG_DEVICE });
+    byDevice.hass = hass;
+    // Asked, not answered yet: dark.
+    requestActionDetails(hass, [NOW]);
+    expect(byEntity._brokenSources()).toHaveLength(1);
+    expect(byDevice._brokenSources()).toEqual([{ name: 'A Coruña' }]);
+    await settle();
+    expect(byEntity._brokenSources()).toEqual([]);
+    expect(byDevice._brokenSources()).toEqual([]);
+  });
+
+  it('keeps a location whose call failed dark', async () => {
+    resetActionDetails();
+    const hass = mgHass(() => Promise.reject(new Error('Update failed')));
+    const card = makeCard();
+    card.setConfig({ type: 'custom:weather-alerts-card', entity: NOW });
+    card.hass = hass;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    requestActionDetails(hass, [NOW]);
+    await settle();
+    warn.mockRestore();
+    expect(card._brokenSources()).toHaveLength(1);
   });
 });

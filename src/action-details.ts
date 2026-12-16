@@ -86,6 +86,13 @@ interface ActionSource {
    * each one; an entity left out counts as a failed call. Never rejects.
    */
   fetch(hass: HomeAssistant, entityIds: string[]): Promise<Overlay>;
+  /**
+   * The action answers for the entity even when it holds no warning, so an
+   * answer with an empty list is a source that works and has nothing, not a
+   * dark one. Such a key also stays put while new warnings arrive behind it,
+   * so each answer schedules its own re-ask.
+   */
+  answersWhenQuiet?: boolean;
 }
 
 const SOURCES: ActionSource[] = [
@@ -117,6 +124,7 @@ const SOURCES: ActionSource[] = [
       return warnings === null ? null : `meteogal:${warnings}`;
     },
     fetch: fetchMeteoGalWarnings,
+    answersWhenQuiet: true,
   },
 ];
 
@@ -147,6 +155,18 @@ export function actionAttributes(entityId: string, entity: HassEntity): Record<s
   if (key === null) return entity.attributes;
   const entry = cache.get(entityId);
   return entry?.key === key ? { ...entity.attributes, ...entry.attributes } : entity.attributes;
+}
+
+/**
+ * True when the entity's source answers even with nothing to report and an
+ * answer for its current key is in hand, so an empty parse is a quiet source,
+ * not a dark one. False for every other entity, which keeps the "live warning
+ * with no details yet" reading of the older sources.
+ */
+export function actionDetailsSettled(entityId: string, entity: HassEntity): boolean {
+  const found = sourceFor(entity);
+  if (!found?.source.answersWhenQuiet) return false;
+  return cache.get(entityId)?.key === found.key;
 }
 
 /** Be told when an answer arrives or a retry falls due. Returns the unsubscribe. */
@@ -195,6 +215,7 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
     void source.fetch(hass, group.map(({ entityId }) => entityId)).then((overlay) => {
       const at = Date.now();
       let failed = false;
+      let answered = false;
       for (const { entityId, key } of group) {
         // A newer request for the same entity supersedes this answer.
         if (inFlight.get(entityId) !== key) continue;
@@ -203,6 +224,7 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
         if (attributes) {
           cache.set(entityId, { key, attributes, at });
           failures.delete(entityId);
+          answered = true;
         } else {
           failures.set(entityId, { key, at });
           failed = true;
@@ -210,6 +232,9 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
       }
       // A card with no alerts runs no clock, so the retry needs its own wake-up.
       if (failed) setTimeout(notify, ACTION_RETRY_MS);
+      // Likewise the re-ask of a source whose key can stand still while new
+      // warnings arrive (a location quiet now, warned for tomorrow).
+      if (answered && source.answersWhenQuiet) setTimeout(notify, ACTION_REFRESH_MS);
       notify();
     });
   }
@@ -326,9 +351,8 @@ async function fetchGeoSphereWarnings(hass: HomeAssistant, entityIds: string[]):
 }
 
 // MeteoGal: `get_warnings` is an entity action, answered per entity id with
-// `{ warnings: [...] }`. One call per entity, so a sensor the action rejects
-// (it raises while that location's last poll stands failed) leaves the others
-// lit.
+// `{ warnings: [...] }`. One call per entity, so a call the action rejects
+// for one sensor leaves the others lit.
 async function fetchMeteoGalWarnings(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
   const overlay: Overlay = {};
   await Promise.all(entityIds.map(async (entityId) => {

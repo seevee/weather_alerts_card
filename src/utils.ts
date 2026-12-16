@@ -257,10 +257,6 @@ const METEOALARM_TOKEN_COLORS: Record<string, string> = {
   green:  METEOALARM_SEVERITY_COLORS.minor,
 };
 
-// Resolves a MeteoAlarm `awareness_level` string to the issuer's hex for
-// `WeatherAlert.colorHint`, or undefined when the token is missing or not one
-// of the four awareness colors. Shared by the native MeteoAlarm adapter and
-// the CAP adapter (cap_alerts surfaces the raw CAP parameter map).
 /**
  * The awareness color for a bare token (`yellow`, `orange`, `red`, `green`),
  * for issuers that use the Meteoalerta / MeteoAlarm ladder without the
@@ -270,11 +266,15 @@ export function meteoalarmTokenColorHex(token: unknown): string | undefined {
   return typeof token === 'string' ? METEOALARM_TOKEN_COLORS[token.trim().toLowerCase()] : undefined;
 }
 
+// Resolves a MeteoAlarm `awareness_level` string to the issuer's hex for
+// `WeatherAlert.colorHint`, or undefined when the token is missing or not one
+// of the four awareness colors. Shared by the native MeteoAlarm adapter and
+// the CAP adapter (cap_alerts surfaces the raw CAP parameter map).
 export function meteoalarmAwarenessColorHex(awarenessLevel: unknown): string | undefined {
   if (typeof awarenessLevel !== 'string') return undefined;
   const parts = awarenessLevel.split(';');
   if (parts.length < 2) return undefined;
-  return METEOALARM_TOKEN_COLORS[(parts[1] ?? '').trim().toLowerCase()];
+  return meteoalarmTokenColorHex(parts[1] ?? '');
 }
 
 export function getMeteoAlarmColor(severity: string, mode: ContrastMode = DEFAULT_CONTRAST_MODE): EventColor {

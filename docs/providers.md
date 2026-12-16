@@ -349,26 +349,29 @@ with its GeoSphere provider.
 type: custom:weather-alerts-card
 entity: sensor.a_coruna_warning_level
 entities:
-  - sensor.coruna_noroeste_mar_warning_level
+  - sensor.coruna_noroeste_mar_warning_level  # a marine zone, if you added one
 colorTheme: meteoalarm
 ```
 
 The [MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration reads
 MeteoGalicia, the Galician regional weather service. Each location (a concello) is a
 device, and so is each marine zone you add for wind-at-sea and wave warnings, which
-MeteoGalicia issues per sea zone and never assigns to a concello. Entity ids follow your
+MeteoGalicia issues per sea zone and never assigns to a concello (marine zones need a
+MeteoGal release that has them). Entity ids follow your
 Home Assistant language, so yours will differ from the example.
 
 Each device has two level sensors, current and upcoming. Like GeoSphere's, each shows a
 single warning and no list; the card calls the integration's `get_warnings` action for
 the rest. That action answers with every warning of the location, in force and ahead, so
 one level sensor per location or zone is enough. Listing both does no harm: the copies
-share MeteoGal's `warning_id` and show once. The count and air quality sensors hold
+share MeteoGal's `warning_id` and show once (with `deduplicate`, on by default). The count and air quality sensors hold
 nothing the card reads.
 
 The card asks again when the main warning a sensor shows changes, and every 15 minutes
-while it stands. If the call fails, the sensor shows as an unavailable source and the card
-tries again after five minutes.
+while it stands, so a warning for tomorrow behind a quiet sensor appears within 15
+minutes. A location with no warnings is a quiet source, not an unavailable one. If the
+call fails, the sensor shows as an unavailable source and the card tries again after
+five minutes.
 
 The event name is MeteoGalicia's own name for the warning type, in the language the
 integration fetches (Galician or Spanish); a MeteoGal release that does not send one gets
@@ -376,8 +379,9 @@ an English name from the type. The area line is the zone the warning was issued 
 which is often wider than the concello ("Noroeste de A Coruña"), or the marine zone.
 MeteoGalicia's levels are yellow, orange and red; under the default `severity` theme,
 yellow (moderate) paints orange, so `colorTheme: meteoalarm` or `providerColors: true`
-keeps MeteoGalicia's own colours. `eventCodes` does not apply: the warning type is the
-integration's own slug, not a code MeteoGalicia publishes, so the card sets no event code.
+keeps MeteoGalicia's own colours. The warning type is the integration's own slug, not a
+code MeteoGalicia publishes, so the card sets no event code: `eventCodes` hides every
+MeteoGalicia warning and `excludeEventCodes` leaves them alone.
 
 ### MSN Weather
 
