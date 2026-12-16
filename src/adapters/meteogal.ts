@@ -7,12 +7,12 @@ import { meteoalarmTokenColorHex, parseTimestamp } from '../utils';
 // Same shape as core GeoSphere Austria. Each "warning level" sensor is an enum
 // (`none`/`yellow`/`orange`/`red`) that carries only its main warning (`type`,
 // `level`, `start`, `end`, `warning_id`, `description`, `zone`) and nothing
-// when it has none. The full list comes from the `meteogal.get_warnings` entity
-// action, which answers for either level sensor with every warning of its
-// location, active and upcoming, so one sensor per location is enough:
-// `action-details.ts` calls it and lays the list over the sensor under
-// `meteogal_warnings`. The current and the upcoming sensor of one location
-// return the same list; `stableIds` collapses the copies.
+// when it has none. The full lists come from the `meteogal.get_warnings`
+// entity action, which answers with every warning of the location, in force and
+// ahead. `action-details.ts` calls it for a sensor that shows a warning and lays
+// that sensor's own part over it under `meteogal_warnings`: the current sensor
+// gets the warnings in force, the upcoming sensor the ones ahead. A sensor in
+// `none` is not asked: its part is empty.
 
 const ATTRIBUTION_FRAGMENT = 'meteogalicia';
 const WARNINGS_URL = 'https://www.meteogalicia.gal/web/predicion/avisos/1';
@@ -59,23 +59,19 @@ function isLevelSensor(attributes: Record<string, unknown>): boolean {
 }
 
 /**
- * What a MeteoGal level sensor shows now, as one string that changes when it
- * does, or null when the entity is not such a sensor.
- *
- * Unlike GeoSphere's this is not null for a sensor with no warning of its own:
- * the action answers for the whole location, so the "now" sensor in `none`
- * still brings tomorrow's warnings. A change behind an unchanged main warning
- * does not move the key; the periodic re-ask in `action-details.ts` picks it up.
+ * The warning a MeteoGal level sensor shows, as one string that changes when
+ * it does, or null when the entity is not such a sensor or shows no warning.
+ * As with GeoSphere, a change behind an unchanged main warning does not move
+ * the key; the periodic re-ask in `action-details.ts` picks it up.
  */
-export function meteogalWarningKey(state: string, attributes: Record<string, unknown>): string | null {
-  if (!isLevelSensor(attributes)) return null;
-  return [state, ...['warning_id', 'type', 'level', 'start', 'end'].map(field => text(attributes[field]))].join('|');
+export function meteogalWarningKey(attributes: Record<string, unknown>): string | null {
+  if (!isLevelSensor(attributes) || text(attributes['warning_id']) === '') return null;
+  return ['warning_id', 'type', 'level', 'start', 'end'].map(field => text(attributes[field])).join('|');
 }
 
 export class MeteoGalAdapter implements AlertAdapter {
   provider: AlertProvider = 'meteogal';
-  // The id is MeteoGal's `warning_id`, so the same warning read through the
-  // current and the upcoming sensor collapses to one row.
+  // The id is MeteoGal's `warning_id`, the same in every answer.
   stableIds = true;
 
   canHandle(attributes: Record<string, unknown>): boolean {

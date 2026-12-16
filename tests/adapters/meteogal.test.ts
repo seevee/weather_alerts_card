@@ -60,15 +60,15 @@ describe('MeteoGalAdapter', () => {
     expect(adapter.canHandle({ ...SENSOR, attribution: 'Data provided by GeoSphere Austria' })).toBe(false);
   });
 
-  it('keys every level sensor, also one with no warning of its own', () => {
-    expect(meteogalWarningKey('yellow', SENSOR)).toBe(
-      'yellow|3418221100|wind_at_sea|yellow|2026-12-17T15:00:00+01:00|2026-12-18T00:00:00+01:00',
+  it('keys a level sensor by the warning it shows, and not one that shows none', () => {
+    expect(meteogalWarningKey(SENSOR)).toBe(
+      '3418221100|wind_at_sea|yellow|2026-12-17T15:00:00+01:00|2026-12-18T00:00:00+01:00',
     );
-    // The action answers for the whole location: tomorrow's warnings come
-    // through the "now" sensor too.
-    expect(meteogalWarningKey('none', IDLE)).toBe('none|||||');
-    expect(meteogalWarningKey('3', COUNT)).toBeNull();
-    expect(meteogalWarningKey('good', AIR)).toBeNull();
+    expect(meteogalWarningKey({ ...SENSOR, warning_id: 7 })).not.toBe(meteogalWarningKey(SENSOR));
+    // No warning of its own: nothing to ask, a quiet sensor.
+    expect(meteogalWarningKey(IDLE)).toBeNull();
+    expect(meteogalWarningKey(COUNT)).toBeNull();
+    expect(meteogalWarningKey(AIR)).toBeNull();
   });
 
   it('reads nothing before the list is fetched', () => {

@@ -21,8 +21,8 @@ import { METEOGAL_WARNINGS_KEY, meteogalWarningKey } from './adapters/meteogal';
 //     sensors carry one warning each and no text; `get_warnings` returns the
 //     active and the advance list, and each sensor is handed its own.
 //   - MeteoGal (MeteoGalicia, custom). Same shape as GeoSphere, but
-//     `meteogal.get_warnings` is an entity action that answers each level
-//     sensor with every warning of its location, active and upcoming.
+//     `meteogal.get_warnings` is an entity action that answers with every
+//     warning of the location; each level sensor is handed its own part.
 //
 // State is shared on purpose. Every card on a dashboard uses one answer per
 // alert, and a card rebuilt by a view change starts with the text already in
@@ -86,13 +86,6 @@ interface ActionSource {
    * each one; an entity left out counts as a failed call. Never rejects.
    */
   fetch(hass: HomeAssistant, entityIds: string[]): Promise<Overlay>;
-  /**
-   * The action answers for the entity even when it holds no warning, so an
-   * answer with an empty list is a source that works and has nothing, not a
-   * dark one. Such a key also stays put while new warnings arrive behind it,
-   * so each answer schedules its own re-ask.
-   */
-  answersWhenQuiet?: boolean;
 }
 
 const SOURCES: ActionSource[] = [
@@ -120,11 +113,10 @@ const SOURCES: ActionSource[] = [
   {
     platform: 'meteogal',
     key: (entity) => {
-      const warnings = meteogalWarningKey(entity.state, entity.attributes);
+      const warnings = meteogalWarningKey(entity.attributes);
       return warnings === null ? null : `meteogal:${warnings}`;
     },
     fetch: fetchMeteoGalWarnings,
-    answersWhenQuiet: true,
   },
 ];
 
@@ -155,20 +147,6 @@ export function actionAttributes(entityId: string, entity: HassEntity): Record<s
   if (key === null) return entity.attributes;
   const entry = cache.get(entityId);
   return entry?.key === key ? { ...entity.attributes, ...entry.attributes } : entity.attributes;
-}
-
-/**
- * True when the entity's source answers even with nothing to report, an
- * answer for its current key is in hand, and the last call for that key did
- * not fail, so an empty parse is a quiet source, not a dark one. A failed
- * re-ask keeps the old answer for display, but no longer vouches for "nothing".
- * False for every other entity, which keeps the "live warning with no details
- * yet" reading of the older sources.
- */
-export function actionDetailsSettled(entityId: string, entity: HassEntity): boolean {
-  const found = sourceFor(entity);
-  if (!found?.source.answersWhenQuiet) return false;
-  return cache.get(entityId)?.key === found.key && failures.get(entityId)?.key !== found.key;
 }
 
 /** Be told when an answer arrives or a retry falls due. Returns the unsubscribe. */
@@ -217,7 +195,6 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
     void source.fetch(hass, group.map(({ entityId }) => entityId)).then((overlay) => {
       const at = Date.now();
       let failed = false;
-      let answered = false;
       for (const { entityId, key } of group) {
         // A newer request for the same entity supersedes this answer.
         if (inFlight.get(entityId) !== key) continue;
@@ -226,7 +203,6 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
         if (attributes) {
           cache.set(entityId, { key, attributes, at });
           failures.delete(entityId);
-          answered = true;
         } else {
           failures.set(entityId, { key, at });
           failed = true;
@@ -234,9 +210,6 @@ export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<st
       }
       // A card with no alerts runs no clock, so the retry needs its own wake-up.
       if (failed) setTimeout(notify, ACTION_RETRY_MS);
-      // Likewise the re-ask of a source whose key can stand still while new
-      // warnings arrive (a location quiet now, warned for tomorrow).
-      if (answered && source.answersWhenQuiet) setTimeout(notify, ACTION_REFRESH_MS);
       notify();
     });
   }
@@ -353,17 +326,35 @@ async function fetchGeoSphereWarnings(hass: HomeAssistant, entityIds: string[]):
 }
 
 // MeteoGal: `get_warnings` is an entity action, answered per entity id with
-// `{ warnings: [...] }`. One call per entity, so a call the action rejects
-// for one sensor leaves the others lit.
+// `{ warnings: [...] }`, every warning of the sensor's location, in force and
+// ahead, each with an `active` flag. Each sensor is handed its own part, as
+// GeoSphere's are: the one whose shown warning is in force gets the warnings
+// in force, the other the ones ahead. One call per entity, so a call the
+// action rejects for one sensor leaves the others lit.
 async function fetchMeteoGalWarnings(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
   const overlay: Overlay = {};
   await Promise.all(entityIds.map(async (entityId) => {
     const response = await callForResponse(hass, 'meteogal', 'get_warnings', { target: { entity_id: entityId } });
     const answer = response?.[entityId];
     const items = isRecord(answer) ? answer['warnings'] : undefined;
-    if (Array.isArray(items)) overlay[entityId] = { [METEOGAL_WARNINGS_KEY]: items.filter(isRecord) };
+    if (!Array.isArray(items)) return;
+    const records = items.filter(isRecord);
+    const shown = hass.states[entityId]?.attributes ?? {};
+    const now = Date.now();
+    const own = records.find(r => String(r['warning_id']) === String(shown['warning_id']));
+    const showsActive = isActiveWarning(own ?? shown, now);
+    overlay[entityId] = { [METEOGAL_WARNINGS_KEY]: records.filter(r => isActiveWarning(r, now) === showsActive) };
   }));
   return overlay;
+}
+
+// MeteoGal's own `active` flag, else in force by its times.
+function isActiveWarning(warning: Record<string, unknown>, now: number): boolean {
+  if (typeof warning['active'] === 'boolean') return warning['active'];
+  const time = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : NaN);
+  const start = time(warning['start']);
+  const end = time(warning['end']);
+  return start <= now && !(end <= now);
 }
 
 /** @internal test hook: forget every answer, failure and listener. */

@@ -511,12 +511,15 @@ entities:
   - sensor.wien_advance_warning_level
 ```
 
-**MeteoGalicia warnings** ([MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration; one level sensor per location, plus a marine zone if you add one)
+**MeteoGalicia warnings** ([MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration; the current and the upcoming level sensor of each location, and of a marine zone if you add one)
 ```yaml
 type: custom:weather-alerts-card
 entity: sensor.a_coruna_warning_level
 entities:
-  - sensor.coruna_noroeste_mar_warning_level  # a marine zone, if you added one
+  - sensor.a_coruna_upcoming_warning_level
+  # a marine zone, if you added one
+  - sensor.coruna_noroeste_mar_warning_level
+  - sensor.coruna_noroeste_mar_upcoming_warning_level
 colorTheme: meteoalarm
 ```
 
@@ -572,7 +575,7 @@ The card auto-detects the provider from entity attributes. Any integration that 
 | PirateWeather | Global | [Pirate-Weather/pirate-weather-ha](https://github.com/Pirate-Weather/pirate-weather-ha) |
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
 | GeoSphere | Austria | Built-in [geosphere_austria_warnings](https://www.home-assistant.io/integrations/geosphere_austria_warnings/), Home Assistant 2026.12 and later — list the active and the advance warning-level sensor; the card fetches every warning and its text through the integration's `get_warnings` action |
-| MeteoGalicia | Galicia (Spain) | [iago-veiga/ha-meteogal](https://github.com/iago-veiga/ha-meteogal) — list one warning-level sensor per location or marine zone; the card fetches every warning, current and upcoming, through the integration's `get_warnings` action |
+| MeteoGalicia | Galicia (Spain) | [iago-veiga/ha-meteogal](https://github.com/iago-veiga/ha-meteogal) — list the current and the upcoming warning-level sensor of each location or marine zone; the card fetches every warning and its text through the integration's `get_warnings` action |
 | CAP Alerts | Multi-region: NWS, ECCC, MeteoAlarm, BBK / NINA, Australia (NSW, QLD, WA, TAS), GeoSphere Austria, U.S. tsunami centers, GDACS, and WMO | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) — one sensor per active alert; pair with `device:` for auto-discovery. Its WMO provider reads about 100 national weather services that have no dedicated integration |
 
 > **Note on ECCC.** For Environment and Climate Change Canada alerts, [CAP Alerts](https://github.com/seevee/cap_alerts) with its ECCC provider is the recommended source: it reads the fuller NAAD feed and carries the alert polygons. From card 3.10 the built-in `environment_canada` integration works as well, with no extra setup. The HACS `environment_canada` fork is deprecated in 4.0: the card reads it until 5.0 and no longer. See [Canada: ECCC via CAP Alerts](#canada-eccc-via-cap-alerts) below.

@@ -349,7 +349,10 @@ with its GeoSphere provider.
 type: custom:weather-alerts-card
 entity: sensor.a_coruna_warning_level
 entities:
-  - sensor.coruna_noroeste_mar_warning_level  # a marine zone, if you added one
+  - sensor.a_coruna_upcoming_warning_level
+  # a marine zone, if you added one
+  - sensor.coruna_noroeste_mar_warning_level
+  - sensor.coruna_noroeste_mar_upcoming_warning_level
 colorTheme: meteoalarm
 ```
 
@@ -360,18 +363,17 @@ MeteoGalicia issues per sea zone and never assigns to a concello (marine zones n
 MeteoGal release that has them). Entity ids follow your
 Home Assistant language, so yours will differ from the example.
 
-Each device has two level sensors, current and upcoming. Like GeoSphere's, each shows a
-single warning and no list; the card calls the integration's `get_warnings` action for
-the rest. That action answers with every warning of the location, in force and ahead, so
-one level sensor per location or zone is enough. Listing both does no harm: the copies
-share MeteoGal's `warning_id` and show once (with `deduplicate`, on by default). The count and air quality sensors hold
+Each device has two level sensors, current and upcoming, and they work as GeoSphere's
+do. Each shows a single warning and no list; the card calls the integration's
+`get_warnings` action for the rest, and hands the current sensor every warning in force
+and the upcoming sensor every warning still ahead. List both to see both. A sensor in
+`none` has nothing to show and is not asked. The count and air quality sensors hold
 nothing the card reads.
 
-The card asks again when the main warning a sensor shows changes, and every 15 minutes
-while it stands, so a warning for tomorrow behind a quiet sensor appears within 15
-minutes. A location with no warnings is a quiet source, not an unavailable one. If the
-call fails, the sensor shows as an unavailable source and the card tries again after
-five minutes.
+The card asks when the warning a sensor shows changes, and every 15 minutes while it
+stands. A second warning that arrives behind an unchanged first one therefore appears
+within 15 minutes, not at once. If the call fails, the sensor shows as an unavailable
+source and the card tries again after five minutes.
 
 The event name is MeteoGalicia's own name for the warning type, in the language the
 integration fetches (Galician or Spanish); a MeteoGal release that does not send one gets

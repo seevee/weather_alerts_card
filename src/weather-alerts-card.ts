@@ -76,7 +76,7 @@ import {
   type TimelineWindow,
 } from './utils';
 import { getAdapter, ENTITY_NAME_PATTERNS, canHandleAny } from './adapters';
-import { actionAttributes, actionDetailKey, actionDetailsSettled, requestActionDetails, subscribeActionDetails } from './action-details';
+import { actionAttributes, actionDetailKey, requestActionDetails, subscribeActionDetails } from './action-details';
 import {
   fetchGeometry,
   fetchMapTilesToken,
@@ -1539,10 +1539,8 @@ export class WeatherAlertsCard extends LitElement {
   // #403): `on`, so a warning is live, but its text comes from an action. Until
   // that answer is in hand, and for as long as the call keeps failing, the
   // entity is a dark source. Reading it as an empty one showed "no active
-  // alerts" over a live warning. A source whose action also answers when there
-  // is nothing (MeteoGal) is not dark once that answer is in hand.
+  // alerts" over a live warning.
   private _isBroken(id: string, e: HassEntity): boolean {
-    if (e.state !== 'unavailable' && e.state !== 'unknown' && actionDetailsSettled(id, e)) return false;
     const attributes = actionAttributes(id, e);
     return (e.state === 'unavailable' || e.state === 'unknown' || actionDetailKey(e) !== null)
       && getAdapter(this._config?.provider, attributes).parseAlerts(attributes).length === 0;
@@ -1631,7 +1629,7 @@ export class WeatherAlertsCard extends LitElement {
         const parses = getAdapter(this._config?.provider, attributes).parseAlerts(attributes).length > 0;
         if (parses) hasParseable = true;
         else if (e.state === 'unavailable') hasErrored = true;
-        else if (actionDetailKey(e) !== null && !actionDetailsSettled(id, e)) hasErrored = true;
+        else if (actionDetailKey(e) !== null) hasErrored = true;
         else if (e.state === 'unknown' && entry.entity_category !== 'diagnostic') hasErrored = true;
       }
       if (!hasParseable && hasErrored) sources.push({ name: this._deviceName(deviceId) });
