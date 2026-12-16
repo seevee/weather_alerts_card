@@ -18,6 +18,7 @@ below lists the ones that are actually tested.
 | PirateWeather | Global | [Pirate-Weather/pirate-weather-ha](https://github.com/Pirate-Weather/pirate-weather-ha) |
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
 | GeoSphere | Austria | Built-in [geosphere_austria_warnings](https://www.home-assistant.io/integrations/geosphere_austria_warnings/), Home Assistant 2026.12 and later — see [below](#geosphere-austria) |
+| MeteoGalicia | Galicia (Spain) | [iago-veiga/ha-meteogal](https://github.com/iago-veiga/ha-meteogal) — see [below](#meteogalicia-galicia-spain) |
 | CAP Alerts | Multi-region | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) |
 
 ## How auto-detection works
@@ -342,6 +343,42 @@ with the sentence as the headline. `eventCodes` matches the warning type (`storm
 [recipe](./recipes/geosphere-austria) or [CAP Alerts](https://github.com/seevee/cap_alerts)
 with its GeoSphere provider.
 
+### MeteoGalicia (Galicia, Spain)
+
+```yaml
+type: custom:weather-alerts-card
+entity: sensor.a_coruna_warning_level
+entities:
+  - sensor.coruna_noroeste_mar_warning_level
+colorTheme: meteoalarm
+```
+
+The [MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration reads
+MeteoGalicia, the Galician regional weather service. Each location (a concello) is a
+device, and so is each marine zone you add for wind-at-sea and wave warnings, which
+MeteoGalicia issues per sea zone and never assigns to a concello. Entity ids follow your
+Home Assistant language, so yours will differ from the example.
+
+Each device has two level sensors, current and upcoming. Like GeoSphere's, each shows a
+single warning and no list; the card calls the integration's `get_warnings` action for
+the rest. That action answers with every warning of the location, in force and ahead, so
+one level sensor per location or zone is enough. Listing both does no harm: the copies
+share MeteoGal's `warning_id` and show once. The count and air quality sensors hold
+nothing the card reads.
+
+The card asks again when the main warning a sensor shows changes, and every 15 minutes
+while it stands. If the call fails, the sensor shows as an unavailable source and the card
+tries again after five minutes.
+
+The event name is MeteoGalicia's own name for the warning type, in the language the
+integration fetches (Galician or Spanish); a MeteoGal release that does not send one gets
+an English name from the type. The area line is the zone the warning was issued for,
+which is often wider than the concello ("Noroeste de A Coruña"), or the marine zone.
+MeteoGalicia's levels are yellow, orange and red; under the default `severity` theme,
+yellow (moderate) paints orange, so `colorTheme: meteoalarm` or `providerColors: true`
+keeps MeteoGalicia's own colours. `eventCodes` does not apply: the warning type is the
+integration's own slug, not a code MeteoGalicia publishes, so the card sets no event code.
+
 ### MSN Weather
 
 ```yaml
@@ -527,6 +564,7 @@ not set it for that source.
 | PirateWeather | card adapter | none | — | no | Raw `severity`; tilde when empty or unknown | Absent | S, X |
 | MSN Weather | card adapter (`msn_weather`) | none | — | no | Raw `significance` code (R, O, Y, B), else the `severity` or `level` text; tilde when neither is recognised | Absent | S, X |
 | GeoSphere, built-in | card adapter (`geosphere_austria_warnings`), from an action on HA 2026.12+: `get_warnings`, card 4.0 and later | none | — | no | Raw `level` (yellow moderate, orange severe, red extreme) | Absent | E (the warning type: `storm`, `rain`, `snow`, `black_ice`, `thunderstorm`, `heat`, `cold`), S, X |
+| MeteoGalicia | card adapter (`meteogal`), from an action: `get_warnings`, card 4.0 and later | none | — | no | Raw `level` (yellow moderate, orange severe, red extreme) | Absent | S, X. E hides everything: the warning type is the integration's own slug, not an issuer code, so the adapter sets none |
 | CAP Alerts: NWS | cap_alerts (zone, GPS, tracker) | polygon or none | The warning's own polygon on storm-based warnings; zone-based alerts carry no shape, only `geocodes.UGC` | no | VTEC significance (warning severe, watch moderate, advisory minor; tornado and extreme-wind warnings extreme), else CAP; never marked | Raw CAP | Z (UGC, SAME), E (`parameters.NationalWeatherService`, `parameters.SAME`; the 1.x `event_code_*` keys still read), S, X |
 | CAP Alerts: ECCC | cap_alerts (province, GPS, tracker) | polygon | Severe thunderstorm and tornado warnings: the forecaster-drawn threat area; everything else the union of the zone polygons | rare (zero-radius circles) | Raw CAP; never marked | Raw CAP | Z (CLC, SGC), S, X. E hides everything: the CAP-CP event code lives in `parameters` |
 | CAP Alerts: MeteoAlarm | cap_alerts (country, region, GPS, tracker) | none in practice | Feeds publish EMMA region codes, not polygons (0 across ~5,900 areas sampled) | no | Awareness colour (yellow moderate, orange severe, red extreme), else CAP; never marked. The colour also drives the `meteoalarm` palette | Raw CAP | Z (EMMA_ID, NUTS), S, X. E hides everything |

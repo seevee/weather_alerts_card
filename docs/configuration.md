@@ -20,7 +20,7 @@ Where the card gets its alerts. At least one of `entity`, `entities`, `device`,
 | `device` | — | HA `device_id` — auto-discovers all per-alert sensors under that device, and re-discovers as alerts come and go. CAP Alerts and NINA both produce this shape |
 | `devices` | — | Additional device ids, the same shape `entities` gives `entity`. An alert both devices carry is shown once; each device that goes dark is named on its own |
 | `sources` | — | Feed `source` attribute values to auto-collect, e.g. `['nsw_rural_fire_service_feed']` or `['inmet']` |
-| `provider` | auto-detect | `'nws'`, `'bom'`, `'meteoalarm'`, `'dwd'`, `'nina'`, `'meteoswiss'`, `'eccc'`, `'nsw_rfs'`, `'inmet'`, `'pirateweather'`, `'msn'`, `'geosphere'`, `'cap'` |
+| `provider` | auto-detect | `'nws'`, `'bom'`, `'meteoalarm'`, `'dwd'`, `'nina'`, `'meteoswiss'`, `'eccc'`, `'nsw_rfs'`, `'inmet'`, `'pirateweather'`, `'msn'`, `'geosphere'`, `'meteogal'`, `'cap'` |
 
 ### Collecting a whole feed with `sources`
 
@@ -73,7 +73,7 @@ location (Settings → System → General) unless `myLocationEntity` names a `de
 `person` or `zone` entity, whose `latitude`/`longitude` then take over. It applies **only to
 alerts that carry a per-incident point**: NSW RFS, and CAP Alerts entities whose `points`
 attribute names exactly one marker (the Australian state feeds publish one per incident). Area warnings (NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA,
-PirateWeather, MSN Weather, GeoSphere, INMET, and CAP Alerts entities with no marker) either cover your home point or they don't, so a radius has no meaning for
+PirateWeather, MSN Weather, GeoSphere, MeteoGalicia, INMET, and CAP Alerts entities with no marker) either cover your home point or they don't, so a radius has no meaning for
 them and they are never filtered, even on a mixed card. If no reference point resolves, the filter is skipped rather than hiding everything; an entity that is missing or momentarily
 has no coordinates (a router-based tracker, a phone with GPS off) falls back to HA home
 rather than switching the filter off. The YAML value is always kilometres,
@@ -301,7 +301,7 @@ The grid's area row collapses a list of more than four names to the first one pl
 | bbox only | INMET, CAP Alerts with polygon unavailable | the bounding-box frame |
 | point only | NSW RFS, CAP Alerts with a marker and no polygon (the Australian state feeds) | a severity-colored marker at the incident inside a ~20 km frame — town scale on the `map` style |
 | polygon + point | CAP Alerts (an Australian fire with a fire-ground polygon and a location marker) | the polygon in its own frame; the marker still drives `maxDistanceKm` and the distance row |
-| nothing | NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA, PirateWeather, MSN Weather, GeoSphere | no mini-map |
+| nothing | NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA, PirateWeather, MSN Weather, GeoSphere, MeteoGalicia | no mini-map |
 
 A polygon can be a single storm-based shape, as above, or a few hundred rings. ECCC
 issues its watches per forecast region, so one alert arrives as a MultiPolygon of every
