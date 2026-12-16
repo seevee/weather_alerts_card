@@ -140,6 +140,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   nina: 'NINA',
   msn: 'MSN Weather',
   geosphere: 'GeoSphere',
+  meteogal: 'MeteoGalicia',
 };
 
 const PROVIDER_SHORT: Record<string, string> = {
@@ -156,6 +157,7 @@ const PROVIDER_SHORT: Record<string, string> = {
   nina: 'NINA',
   msn: 'MSN',
   geosphere: 'GSA',
+  meteogal: 'MG',
 };
 
 // Domains whose entities issue a command rather than report data, so they are

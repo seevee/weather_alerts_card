@@ -12,6 +12,7 @@ import { NinaAdapter } from './nina';
 import { InmetAdapter } from './inmet';
 import { MsnAdapter } from './msn';
 import { GeoSphereAdapter } from './geosphere';
+import { MeteoGalAdapter } from './meteogal';
 
 // CAP comes first so its `incident_platform_version` marker wins detection
 // over any upstream-shaped attributes that the integration may surface.
@@ -19,7 +20,7 @@ import { GeoSphereAdapter } from './geosphere';
 // rather than found in the registry when falling back.
 const nwsAdapter = new NwsAdapter();
 const capAdapter = new CapAdapter();
-const adapters: AlertAdapter[] = [capAdapter, nwsAdapter, new BomAdapter(), new NswRfsAdapter(), new InmetAdapter(), new NinaAdapter(), new DwdAdapter(), new MeteoSwissAdapter(), new MeteoAlarmAdapter(), new EcccAdapter(), new PirateWeatherAdapter(), new MsnAdapter(), new GeoSphereAdapter()];
+const adapters: AlertAdapter[] = [capAdapter, nwsAdapter, new BomAdapter(), new NswRfsAdapter(), new InmetAdapter(), new NinaAdapter(), new DwdAdapter(), new MeteoSwissAdapter(), new MeteoAlarmAdapter(), new EcccAdapter(), new PirateWeatherAdapter(), new MsnAdapter(), new GeoSphereAdapter(), new MeteoGalAdapter()];
 
 /** Name-based heuristic patterns for likely alert entities. */
 export const ENTITY_NAME_PATTERNS: RegExp[] = [

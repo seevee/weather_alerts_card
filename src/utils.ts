@@ -261,6 +261,15 @@ const METEOALARM_TOKEN_COLORS: Record<string, string> = {
 // `WeatherAlert.colorHint`, or undefined when the token is missing or not one
 // of the four awareness colors. Shared by the native MeteoAlarm adapter and
 // the CAP adapter (cap_alerts surfaces the raw CAP parameter map).
+/**
+ * The awareness color for a bare token (`yellow`, `orange`, `red`, `green`),
+ * for issuers that use the Meteoalerta / MeteoAlarm ladder without the
+ * `"2; yellow; Moderate"` string (MeteoGal).
+ */
+export function meteoalarmTokenColorHex(token: unknown): string | undefined {
+  return typeof token === 'string' ? METEOALARM_TOKEN_COLORS[token.trim().toLowerCase()] : undefined;
+}
+
 export function meteoalarmAwarenessColorHex(awarenessLevel: unknown): string | undefined {
   if (typeof awarenessLevel !== 'string') return undefined;
   const parts = awarenessLevel.split(';');

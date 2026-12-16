@@ -2,13 +2,14 @@ import type { HassEntity, HomeAssistant } from './types';
 import { isStrippedNinaSlot } from './adapters/nina';
 import { ECCC_CORE_LISTS, coreEcccAlertsKey, fromCoreEcccAlert } from './adapters/eccc';
 import { GEOSPHERE_LISTS, GEOSPHERE_WARNINGS_KEY, geosphereWarningKey } from './adapters/geosphere';
+import { METEOGAL_WARNINGS_KEY, meteogalWarningKey } from './adapters/meteogal';
 
 // Alert data that an integration serves through an action instead of entity
 // attributes (#403, #205).
 //
 // The card asks for it here, outside render, and hands the answer to the
 // adapter as if it were the entity's attributes, so each adapter parses one
-// shape whichever way the alert arrived. Three sources today:
+// shape whichever way the alert arrived. Four sources today:
 //
 //   - NINA on Home Assistant 2026.11+. The warning slot carries `id` alone;
 //     `nina.get_details` returns the rest under the attribute names the
@@ -19,6 +20,9 @@ import { GEOSPHERE_LISTS, GEOSPHERE_WARNINGS_KEY, geosphereWarningKey } from './
 //   - Core `geosphere_austria_warnings` on Home Assistant 2026.12+. Its level
 //     sensors carry one warning each and no text; `get_warnings` returns the
 //     active and the advance list, and each sensor is handed its own.
+//   - MeteoGal (MeteoGalicia, custom). Same shape as GeoSphere, but
+//     `meteogal.get_warnings` is an entity action that answers each level
+//     sensor with every warning of its location, active and upcoming.
 //
 // State is shared on purpose. Every card on a dashboard uses one answer per
 // alert, and a card rebuilt by a view change starts with the text already in
@@ -105,6 +109,14 @@ const SOURCES: ActionSource[] = [
       return warning === null ? null : `geosphere:${warning}`;
     },
     fetch: fetchGeoSphereWarnings,
+  },
+  {
+    platform: 'meteogal',
+    key: (entity) => {
+      const warnings = meteogalWarningKey(entity.state, entity.attributes);
+      return warnings === null ? null : `meteogal:${warnings}`;
+    },
+    fetch: fetchMeteoGalWarnings,
   },
 ];
 
@@ -309,6 +321,21 @@ async function fetchGeoSphereWarnings(hass: HomeAssistant, entityIds: string[]):
       if (!Array.isArray(items)) continue;
       overlay[entityId] = { [GEOSPHERE_WARNINGS_KEY]: items.filter(isRecord) };
     }
+  }));
+  return overlay;
+}
+
+// MeteoGal: `get_warnings` is an entity action, answered per entity id with
+// `{ warnings: [...] }`. One call per entity, so a sensor the action rejects
+// (it raises while that location's last poll stands failed) leaves the others
+// lit.
+async function fetchMeteoGalWarnings(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
+  const overlay: Overlay = {};
+  await Promise.all(entityIds.map(async (entityId) => {
+    const response = await callForResponse(hass, 'meteogal', 'get_warnings', { target: { entity_id: entityId } });
+    const answer = response?.[entityId];
+    const items = isRecord(answer) ? answer['warnings'] : undefined;
+    if (Array.isArray(items)) overlay[entityId] = { [METEOGAL_WARNINGS_KEY]: items.filter(isRecord) };
   }));
   return overlay;
 }
