@@ -1078,5 +1078,16 @@ describe('WeatherAlertsCard._brokenSources: MeteoGal', () => {
     });
     expect(card._brokenSources()).toHaveLength(1);
   });
-});
 
+  it('reads a device whose level sensors are in none as quiet', () => {
+    const NEXT = 'sensor.a_coruna_upcoming_warning_level';
+    const card = makeCard();
+    card.setConfig({ type: 'custom:weather-alerts-card', device: DEVICE });
+    card.hass = makeHass(
+      [entry(NOW, DEVICE, { platform: 'meteogal' }), entry(NEXT, DEVICE, { platform: 'meteogal' })],
+      { [NOW]: { state: 'none', attributes }, [NEXT]: { state: 'none', attributes } },
+      { [DEVICE]: { id: DEVICE, name: 'A Coruña' } },
+    );
+    expect(card._brokenSources()).toEqual([]);
+  });
+});

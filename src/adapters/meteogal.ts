@@ -11,8 +11,9 @@ import { meteoalarmTokenColorHex, parseTimestamp } from '../utils';
 // entity action, which answers with every warning of the location, in force and
 // ahead. `action-details.ts` calls it for a sensor that shows a warning and lays
 // that sensor's own part over it under `meteogal_warnings`: the current sensor
-// gets the warnings in force, the upcoming sensor the ones ahead. A sensor in
-// `none` is not asked: its part is empty.
+// gets the warnings in force, the upcoming sensor the ones ahead (which is
+// which comes from the registry's translation key). A sensor in `none` is not
+// asked: its part is empty.
 
 const ATTRIBUTION_FRAGMENT = 'meteogalicia';
 const WARNINGS_URL = 'https://www.meteogalicia.gal/web/predicion/avisos/1';

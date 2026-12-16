@@ -372,8 +372,10 @@ nothing the card reads.
 
 The card asks when the warning a sensor shows changes, and every 15 minutes while it
 stands. A second warning that arrives behind an unchanged first one therefore appears
-within 15 minutes, not at once. If the call fails, the sensor shows as an unavailable
-source and the card tries again after five minutes.
+within 15 minutes, not at once, and so does one that moves from upcoming to in force
+while the current sensor keeps showing a higher warning. If the first call fails, the
+sensor shows as an unavailable source; if a later one fails, the card keeps the warnings
+it had. Either way it tries again after five minutes.
 
 The event name is MeteoGalicia's own name for the warning type, in the language the
 integration fetches (Galician or Spanish); a MeteoGal release that does not send one gets

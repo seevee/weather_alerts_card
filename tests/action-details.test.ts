@@ -496,18 +496,22 @@ describe('action details: core GeoSphere Austria', () => {
 
 // MeteoGal (custom, MeteoGalicia): level sensors that show one warning each,
 // and `meteogal.get_warnings`, an entity action that answers with every warning
-// of the location. Each sensor gets its own part, as GeoSphere's do.
+// of the location. Each sensor gets its own part, as GeoSphere's do, by its
+// registry translation key.
 describe('action details: MeteoGal', () => {
   const NOW = 'sensor.a_coruna_nivel_de_aviso';
   const NEXT = 'sensor.a_coruna_nivel_de_aviso_proximo';
   const SEA = 'sensor.coruna_noroeste_mar_nivel_de_aviso';
+  const ENTRY = '01M3GVYPPX59A7JTHTP7GZCXVN';
+  const KEYS: Record<string, string> = { [NOW]: 'warning_level', [NEXT]: 'upcoming_warning_level', [SEA]: 'warning_level' };
   const ATTRIBUTION = 'MeteoGalicia · Xunta de Galicia';
   const OPTIONS = ['none', 'yellow', 'orange', 'red'];
-  const record = (warningId: number, type: string, active: boolean | undefined, event: string): Record<string, unknown> => ({
+  const IN_FORCE = { start: '2026-12-17T12:00:00+01:00', end: '2026-12-17T20:00:00+01:00' };
+  const AHEAD = { start: '2026-12-18T03:00:00+01:00', end: '2026-12-19T00:00:00+01:00' };
+  const record = (warningId: number, type: string, active: boolean | undefined, event: string, times = active === false ? AHEAD : IN_FORCE): Record<string, unknown> => ({
     type,
     level: 'yellow',
-    start: '2026-12-17T18:00:00+01:00',
-    end: '2026-12-17T21:00:00+01:00',
+    ...times,
     warning_id: warningId,
     description: 'Rachas superiores a los 80 km/h',
     zone: 'Noroeste de A Coruña',
@@ -517,23 +521,33 @@ describe('action details: MeteoGal', () => {
   const GUST_NOW = record(1, 'wind_gust', true, 'Racha máxima de viento');
   const RAIN_NOW = record(2, 'rain_1h', true, 'Lluvia en 1 hora');
   const GUST_LATER = record(3, 'wind_gust', false, 'Racha máxima de viento');
-  const showing = (warningId: number, extra: Record<string, unknown> = {}): HassEntity => ({
+  const showing = (warningId: number, times = IN_FORCE): HassEntity => ({
     state: 'yellow',
     attributes: {
-      type: 'wind_gust', level: 'yellow', warning_id: warningId,
-      start: '2026-12-17T18:00:00+01:00', end: '2026-12-17T21:00:00+01:00',
-      device_class: 'enum', options: OPTIONS, attribution: ATTRIBUTION, ...extra,
+      type: 'wind_gust', level: 'yellow', warning_id: warningId, ...times,
+      device_class: 'enum', options: OPTIONS, attribution: ATTRIBUTION,
     },
   });
   const empty = (): HassEntity => ({ state: 'none', attributes: { device_class: 'enum', options: OPTIONS, attribution: ATTRIBUTION } });
 
   type Message = Record<string, unknown>;
-  function makeMeteoGal(states: Record<string, HassEntity>, respond: (m: Message) => Promise<unknown>): { hass: HomeAssistant; send: ReturnType<typeof vi.fn<(m: Message) => Promise<unknown>>> } {
-    const send = vi.fn<(m: Message) => Promise<unknown>>().mockImplementation(respond);
+  // Answers the registry lookups from KEYS (or `keys`) and the action through `respond`.
+  function makeMeteoGal(states: Record<string, HassEntity>, respond: (m: Message) => Promise<unknown>, keys = KEYS): { hass: HomeAssistant; send: ReturnType<typeof vi.fn<(m: Message) => Promise<unknown>>> } {
+    const send = vi.fn<(m: Message) => Promise<unknown>>().mockImplementation((m) => (m['type'] === 'config/entity_registry/get'
+      ? Promise.resolve({ config_entry_id: ENTRY, translation_key: keys[String(m['entity_id'])] ?? null })
+      : respond(m)));
     const entities = Object.fromEntries(Object.keys(states).map(id => [id, { entity_id: id, platform: 'meteogal' }]));
     return { hass: { states, entities, connection: { sendMessagePromise: send } } as unknown as HomeAssistant, send };
   }
   const target = (m: Message): string => String((m['target'] as Record<string, unknown>)['entity_id']);
+  const calls = (send: { mock: { calls: Message[][] } }, type: string): Message[] =>
+    send.mock.calls.map(c => c[0]).filter((m): m is Message => m?.['type'] === type);
+  const all = (...warnings: Record<string, unknown>[]) => (m: Message): Promise<unknown> => Promise.resolve({ response: { [target(m)]: { warnings } } });
+  const ids = (id: string, states: Record<string, HassEntity>): string[] => new MeteoGalAdapter().parseAlerts(actionAttributes(id, states[id])).map(a => a.id);
+  const answer = async (hass: HomeAssistant, entityIds: string[]): Promise<void> => {
+    requestActionDetails(hass, entityIds);
+    for (let i = 0; i < 4; i++) await settle();
+  };
 
   beforeEach(() => resetActionDetails());
 
@@ -544,51 +558,62 @@ describe('action details: MeteoGal', () => {
   });
 
   it('asks get_warnings per warned sensor and hands each its own part', async () => {
-    const states = { [NOW]: showing(1), [NEXT]: showing(3), [SEA]: empty() };
-    const { hass, send } = makeMeteoGal(states, (m) => Promise.resolve({
-      response: { [target(m)]: { warnings: [GUST_NOW, RAIN_NOW, GUST_LATER] } },
-    }));
-    requestActionDetails(hass, [NOW, NEXT, SEA]);
-    await settle();
-    await settle();
+    const states = { [NOW]: showing(1), [NEXT]: showing(3, AHEAD), [SEA]: empty() };
+    const { hass, send } = makeMeteoGal(states, all(GUST_NOW, RAIN_NOW, GUST_LATER));
+    await answer(hass, [NOW, NEXT, SEA]);
 
     // The quiet sea zone is not asked.
-    expect(send.mock.calls.map(c => c[0])).toEqual([NOW, NEXT].map(id => ({
+    expect(calls(send, 'call_service')).toEqual([NOW, NEXT].map(id => ({
       type: 'call_service',
       domain: 'meteogal',
       service: 'get_warnings',
       target: { entity_id: id },
       return_response: true,
     })));
-    const adapter = new MeteoGalAdapter();
-    const now = adapter.parseAlerts(actionAttributes(NOW, states[NOW]));
-    expect(now.map(a => a.id)).toEqual(['meteogal_1', 'meteogal_2']);
-    expect(now.map(a => a.event)).toEqual(['Racha máxima de viento', 'Lluvia en 1 hora']);
-    expect(adapter.parseAlerts(actionAttributes(NEXT, states[NEXT])).map(a => a.id)).toEqual(['meteogal_3']);
-    expect(adapter.parseAlerts(actionAttributes(SEA, states[SEA]))).toEqual([]);
+    expect(ids(NOW, states)).toEqual(['meteogal_1', 'meteogal_2']);
+    expect(new MeteoGalAdapter().parseAlerts(actionAttributes(NOW, states[NOW])).map(a => a.event)).toEqual(['Racha máxima de viento', 'Lluvia en 1 hora']);
+    expect(ids(NEXT, states)).toEqual(['meteogal_3']);
+    expect(ids(SEA, states)).toEqual([]);
 
     requestActionDetails(hass, [NOW, NEXT, SEA]); // answered: nothing more is sent
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(calls(send, 'call_service')).toHaveLength(2);
   });
 
-  // A MeteoGal that sends no `active` flag, or an answer that no longer holds
-  // the shown warning: the split falls back to the warnings' own times.
+  // The sensor's part comes from the registry, not from the warning it shows,
+  // which can be gone from the answer or shown by both sensors for a moment.
+  it('hands each sensor its part whatever warning it shows', async () => {
+    const states = { [NOW]: showing(9), [NEXT]: showing(1) };
+    const { hass } = makeMeteoGal(states, all(GUST_NOW, GUST_LATER));
+    await answer(hass, [NOW, NEXT]);
+    expect(ids(NOW, states)).toEqual(['meteogal_1']);
+    expect(ids(NEXT, states)).toEqual(['meteogal_3']);
+  });
+
+  it('leaves out a sensor the registry cannot place', async () => {
+    const states = { [NOW]: showing(1) };
+    const { hass, send } = makeMeteoGal(states, all(GUST_NOW), { [NOW]: 'active_warnings' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await answer(hass, [NOW]);
+    warn.mockRestore();
+    expect(calls(send, 'call_service')).toEqual([]);
+    expect(actionAttributes(NOW, states[NOW])).not.toHaveProperty('meteogal_warnings');
+  });
+
+  // A MeteoGal that sends no `active` flag: the split falls back to the
+  // warnings' own times, and an ended one goes to neither sensor.
   it('splits by the times when the answer carries no active flag', async () => {
-    const past = { start: '2000-01-01T00:00:00Z', end: '2999-01-01T00:00:00Z' };
-    const future = { start: '2998-01-01T00:00:00Z', end: '2999-01-01T00:00:00Z' };
-    const states = { [NOW]: showing(9, past), [NEXT]: showing(8, future) };
-    const { hass } = makeMeteoGal(states, (m) => Promise.resolve({
-      response: { [target(m)]: { warnings: [
-        { ...record(1, 'wind_gust', undefined, 'A'), ...past },
-        { ...record(2, 'rain_1h', undefined, 'B'), ...future },
-      ] } },
-    }));
-    requestActionDetails(hass, [NOW, NEXT]);
-    await settle();
-    await settle();
-    const adapter = new MeteoGalAdapter();
-    expect(adapter.parseAlerts(actionAttributes(NOW, states[NOW])).map(a => a.event)).toEqual(['A']);
-    expect(adapter.parseAlerts(actionAttributes(NEXT, states[NEXT])).map(a => a.event)).toEqual(['B']);
+    const past = { start: '2000-01-01T00:00:00Z', end: '2001-01-01T00:00:00Z' };
+    const now = { start: '2000-01-01T00:00:00Z', end: '2999-01-01T00:00:00Z' };
+    const later = { start: '2998-01-01T00:00:00Z', end: '2999-01-01T00:00:00Z' };
+    const states = { [NOW]: showing(1, now), [NEXT]: showing(2, later) };
+    const { hass } = makeMeteoGal(states, all(
+      record(1, 'wind_gust', undefined, 'A', now),
+      record(2, 'rain_1h', undefined, 'B', later),
+      record(3, 'fog', undefined, 'C', past),
+    ));
+    await answer(hass, [NOW, NEXT]);
+    expect(ids(NOW, states)).toEqual(['meteogal_1']);
+    expect(ids(NEXT, states)).toEqual(['meteogal_2']);
   });
 
   // The action raises while that location's last poll stands failed: the other
@@ -599,13 +624,10 @@ describe('action details: MeteoGal', () => {
       ? Promise.reject(new Error('Update failed'))
       : Promise.resolve({ response: { [NOW]: { warnings: [GUST_NOW] } } })));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    requestActionDetails(hass, [NOW, SEA]);
-    await settle();
-    await settle();
+    await answer(hass, [NOW, SEA]);
     warn.mockRestore();
 
-    const adapter = new MeteoGalAdapter();
-    expect(adapter.parseAlerts(actionAttributes(NOW, states[NOW]))).toHaveLength(1);
+    expect(ids(NOW, states)).toEqual(['meteogal_1']);
     expect(actionAttributes(SEA, states[SEA])).not.toHaveProperty('meteogal_warnings');
     expect(actionDetailKey(states[SEA])).not.toBeNull();
   });
