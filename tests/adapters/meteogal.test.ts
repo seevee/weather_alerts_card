@@ -93,7 +93,7 @@ describe('MeteoGalAdapter', () => {
       headline: 'Viento en el mar · Coruña Noroeste (mar)',
       areaDesc: 'Coruña Noroeste (mar)',
       zones: [],
-      eventCode: 'wind_at_sea',
+      eventCode: '',
       provider: 'meteogal',
       phase: '',
       severityInferred: false,

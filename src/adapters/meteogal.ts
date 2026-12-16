@@ -117,7 +117,9 @@ export class MeteoGalAdapter implements AlertAdapter {
       headline: zone ? `${event} · ${zone}` : event,
       areaDesc: zone,
       zones: [],
-      eventCode: type,
+      // MeteoGal's type is the integration's own slug, not an issuer code;
+      // shown as a badge it only repeats the event name in English.
+      eventCode: '',
       provider: 'meteogal',
       phase: '',
       severityInferred: !tier,
