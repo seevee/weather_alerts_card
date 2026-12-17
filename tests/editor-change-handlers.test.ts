@@ -19,8 +19,7 @@ type EditorInternals = Omit<WeatherAlertsCardEditor, never> & {
   _showPreview: boolean;
   _subscribedDismissalsScope: string;
   _unsubscribeDismissals?: () => void;
-  _subscribedRegistryConn?: Connection;
-  _registryEntries: EntityRegistryDisplayEntry[] | null;
+  _registry: { conn?: Connection; entries: EntityRegistryDisplayEntry[] | null };
   _titleChanged(ev: Event): void;
   _zonesChanged(ev: Event): void;
   _eventCodesChanged(ev: Event): void;
@@ -421,7 +420,7 @@ describe('updated(): dismissal subscription follows the scope', () => {
     editor.remove();
     expect(editor._subscribedDismissalsScope).toBe('');
     expect(editor._unsubscribeDismissals).toBeUndefined();
-    expect(editor._subscribedRegistryConn).toBeUndefined();
+    expect(editor._registry.conn).toBeUndefined();
   });
 });
 
@@ -433,8 +432,8 @@ describe('updated(): registry subscription only in device mode', () => {
     const hass = { ...makeHass(), connection: mock.conn } as unknown as HomeAssistant;
     const editor = await mountEditor({ entity: 'sensor.nws_alerts' }, hass);
     await flushAsync();
-    expect(editor._subscribedRegistryConn).toBeUndefined();
-    expect(editor._registryEntries).toBeNull();
+    expect(editor._registry.conn).toBeUndefined();
+    expect(editor._registry.entries).toBeNull();
   });
 
   it('subscribes for a device card and receives the registry snapshot', async () => {
@@ -442,8 +441,8 @@ describe('updated(): registry subscription only in device mode', () => {
     const hass = { ...makeHass(), connection: mock.conn } as unknown as HomeAssistant;
     const editor = await mountEditor({ device: DEVICE }, hass);
     await flushAsync();
-    expect(editor._subscribedRegistryConn).toBe(mock.conn);
-    expect(editor._registryEntries).toEqual([entry('sensor.x')]);
+    expect(editor._registry.conn).toBe(mock.conn);
+    expect(editor._registry.entries).toEqual([entry('sensor.x')]);
   });
 
   it('tears down when the config leaves device mode', async () => {
@@ -453,7 +452,7 @@ describe('updated(): registry subscription only in device mode', () => {
     await flushAsync();
     editor.setConfig({ type: 'custom:weather-alerts-card', entity: 'sensor.nws_alerts' });
     await editor.updateComplete;
-    expect(editor._subscribedRegistryConn).toBeUndefined();
+    expect(editor._registry.conn).toBeUndefined();
     expect(mock.unsubscribes).toBe(1);
   });
 
@@ -465,8 +464,8 @@ describe('updated(): registry subscription only in device mode', () => {
     editor.hass = { ...makeHass(), connection: second.conn };
     await editor.updateComplete;
     await flushAsync();
-    expect(editor._subscribedRegistryConn).toBe(second.conn);
-    expect(editor._registryEntries).toEqual([entry('sensor.y')]);
+    expect(editor._registry.conn).toBe(second.conn);
+    expect(editor._registry.entries).toEqual([entry('sensor.y')]);
     expect(first.unsubscribes).toBe(1);
   });
 
@@ -478,7 +477,7 @@ describe('updated(): registry subscription only in device mode', () => {
     editor.hass = { ...makeHass(), connection: second.conn };
     await editor.updateComplete;
     await flushAsync();
-    expect(editor._subscribedRegistryConn).toBe(second.conn);
+    expect(editor._registry.conn).toBe(second.conn);
     expect(first.unsubscribes).toBe(1);
     expect(second.unsubscribes).toBe(0);
   });
@@ -487,7 +486,7 @@ describe('updated(): registry subscription only in device mode', () => {
     const mock = makeMockConnection([], { reject: true });
     const editor = await mountEditor({ device: DEVICE }, { ...makeHass(), connection: mock.conn });
     await flushAsync();
-    expect(editor._subscribedRegistryConn).toBeUndefined();
-    expect(editor._registryEntries).toBeNull();
+    expect(editor._registry.conn).toBeUndefined();
+    expect(editor._registry.entries).toBeNull();
   });
 });

@@ -1,25 +1,6 @@
-import DOMPurify from 'dompurify';
 import { WeatherAlert, WeatherAlertsCardConfig, AlertProgress, AlertProvider, ContrastMode, HomeAssistant, TimelineHorizon, TIMELINE_HORIZON_HOURS } from './types';
 import { t } from './localize';
 import { NWS_EVENT_COLORS } from './nws-colors';
-
-const ALERT_HTML_TAGS = ['a', 'b', 'br', 'em', 'i', 'li', 'ol', 'p', 'strong', 'ul'];
-
-// Enforce safe link attributes after sanitization
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
-
-export function sanitizeAlertHtml(text: string): string {
-  if (!text) return '';
-  return DOMPurify.sanitize(text, {
-    ALLOWED_TAGS: ALERT_HTML_TAGS,
-    ALLOWED_ATTR: ['href'],
-  });
-}
 
 const WEATHER_ICONS: [readonly string[], string][] = [
   // Severe — specific phrases first
@@ -116,12 +97,12 @@ const DARK_BG = '#1c1c1e';
 // invisible against the card, e.g. yellow Tornado Watch vs white).
 // 'subtle' is the default; 'strict' biases toward WCAG AA for users who
 // want stronger guarantees; 'off' disables the whole system.
-export const CONTRAST_MODE_THRESHOLDS: Record<Exclude<ContrastMode, 'off'>, { text: number; progress: number }> = {
+const CONTRAST_MODE_THRESHOLDS: Record<Exclude<ContrastMode, 'off'>, { text: number; progress: number }> = {
   subtle: { text: 2.0, progress: 1.3 },
   strict: { text: 3.0, progress: 2.0 },
 };
 
-export const DEFAULT_CONTRAST_MODE: ContrastMode = 'subtle';
+const DEFAULT_CONTRAST_MODE: ContrastMode = 'subtle';
 
 export function resolveContrastMode(v: ContrastMode | undefined): ContrastMode {
   return v ?? DEFAULT_CONTRAST_MODE;
@@ -1193,7 +1174,7 @@ export function timelineBarGeometry(progress: AlertProgress, win: TimelineWindow
 // the seven-day cap, where a day step would overprint eight date labels on
 // room for three; both still land on local midnights.
 const TIMELINE_TICK_STEPS = [900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 259200];
-export const TIMELINE_MAX_TICKS = 8;
+const TIMELINE_MAX_TICKS = 8;
 
 export interface TimelineTick {
   ts: number;
