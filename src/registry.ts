@@ -171,3 +171,54 @@ export async function subscribeEntityRegistry(
     void unsubEvents();
   };
 }
+
+/**
+ * One element's hold on the entity registry: the latest entries, and the
+ * subscription that keeps them current. The card and the editor each own one.
+ * `entries` stays null until the first list arrives, and keeps its last value
+ * through a teardown.
+ */
+export class RegistrySubscription {
+  entries: EntityRegistryDisplayEntry[] | null = null;
+  conn: Connection | undefined;
+  private _unsubscribe: (() => void) | undefined;
+
+  constructor(private readonly _onChange: () => void) {}
+
+  /**
+   * Subscribe on `conn` when `wanted`, drop the subscription when not. Only
+   * device mode reads the registry, so a plain entity card passes false and
+   * never refetches the whole registry on an entity_registry_updated event.
+   */
+  sync(conn: Connection | undefined, wanted: boolean): void {
+    if (!wanted) {
+      this.teardown();
+      return;
+    }
+    if (!conn || conn === this.conn) return;
+    // New (or first) connection: drop any prior subscription.
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+    this.conn = conn;
+    subscribeEntityRegistry(conn, (entries) => {
+      this.entries = entries;
+      this._onChange();
+    }).then((unsub) => {
+      // The connection may have changed, or the subscription been torn down,
+      // while the subscribe round-trip was in flight. Then this one is stale.
+      if (this.conn !== conn) {
+        unsub();
+        return;
+      }
+      this._unsubscribe = unsub;
+    }).catch(() => {
+      if (this.conn === conn) this.conn = undefined;
+    });
+  }
+
+  teardown(): void {
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+    this.conn = undefined;
+  }
+}

@@ -77,7 +77,7 @@ export interface ActionConfig {
   [key: string]: unknown;
 }
 
-export interface DeviceRegistryDisplayEntry {
+interface DeviceRegistryDisplayEntry {
   id: string;
   name?: string | null;
   name_by_user?: string | null;

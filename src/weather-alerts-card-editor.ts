@@ -1,14 +1,13 @@
 import { LitElement, html, css, nothing, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import type { Connection } from 'home-assistant-js-websocket';
-import { HomeAssistant, WeatherAlertsCardConfig, EntityRegistryDisplayEntry, DecoPhase, ProgressDecoration, IconBorderStyle, ProgressStyleConfig, IconBorderStyleConfig, ActionConfig, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
+import { HomeAssistant, WeatherAlertsCardConfig, DecoPhase, ProgressDecoration, IconBorderStyle, ProgressStyleConfig, IconBorderStyleConfig, ActionConfig, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
 import { BESPOKE_LABELS, DETAIL_SECTIONS, FIELDS, PANELS, PANEL_LABELS, Panel, SELECTS, STYLING_KEYS, TOGGLES, SelectKey, SimpleKey, SimpleValue, ToggleKey, changedKeys, effectiveValue, isChanged, isOn, shortLabel, withKey } from './editor-fields';
 import { canHandleAny, ENTITY_NAME_PATTERNS, getAdapter, knownFeedSources, pointCapableProviders } from './adapters';
 import { isEcccForkSensor } from './adapters/eccc';
 import { actionAttributes } from './action-details';
 import { LengthUnit, displayToKm, kmToDisplay, normalizeColorConfig, toLengthUnit } from './utils';
-import { configuredDevices, deviceEntityIds, resolveDeviceAlertEntities, subscribeEntityRegistry } from './registry';
+import { configuredDevices, deviceEntityIds, resolveDeviceAlertEntities, RegistrySubscription } from './registry';
 import { t } from './localize';
 import { scopeHashForConfig, loadDismissals, restoreAll, subscribeToDismissalChanges } from './dismissal';
 
@@ -23,16 +22,14 @@ export class WeatherAlertsCardEditor extends LitElement {
   // Live entity-registry copy. `null` until the WS subscription delivers;
   // `_renderNoEntitiesHint` and the device-children exclusion in
   // `_getMatchingEntityIds` fall back to `hass.entities` while it is null.
-  private _registryEntries: EntityRegistryDisplayEntry[] | null = null;
-  private _unsubscribeRegistry: (() => void) | undefined;
-  private _subscribedRegistryConn: Connection | undefined;
+  private _registry = new RegistrySubscription(() => this.requestUpdate());
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._unsubscribeDismissals?.();
     this._unsubscribeDismissals = undefined;
     this._subscribedDismissalsScope = '';
-    this._teardownRegistrySubscription();
+    this._registry.teardown();
   }
 
   protected updated(changed: Map<string, unknown>): void {
@@ -58,38 +55,7 @@ export class WeatherAlertsCardEditor extends LitElement {
   }
 
   private _maybeSubscribeRegistry(): void {
-    // Only device mode reads the entity registry (the hint and the entity
-    // picker's device-children exclusion). Don't subscribe (and refetch the
-    // whole registry on every update) for plain entity cards.
-    if (configuredDevices(this._config).length === 0) {
-      this._teardownRegistrySubscription();
-      return;
-    }
-    const conn = this.hass?.connection;
-    if (!conn || conn === this._subscribedRegistryConn) return;
-    this._unsubscribeRegistry?.();
-    this._unsubscribeRegistry = undefined;
-    this._subscribedRegistryConn = conn;
-    subscribeEntityRegistry(conn, (entries) => {
-      this._registryEntries = entries;
-      this.requestUpdate();
-    }).then((unsub) => {
-      if (this._subscribedRegistryConn !== conn) {
-        unsub();
-        return;
-      }
-      this._unsubscribeRegistry = unsub;
-    }).catch(() => {
-      if (this._subscribedRegistryConn === conn) {
-        this._subscribedRegistryConn = undefined;
-      }
-    });
-  }
-
-  private _teardownRegistrySubscription(): void {
-    this._unsubscribeRegistry?.();
-    this._unsubscribeRegistry = undefined;
-    this._subscribedRegistryConn = undefined;
+    this._registry.sync(this.hass?.connection, configuredDevices(this._config).length > 0);
   }
 
   private get _lang(): string {
@@ -232,7 +198,7 @@ export class WeatherAlertsCardEditor extends LitElement {
     // collects. Keep them out; the device selector owns them.
     const deviceChildren = new Set<string>();
     for (const d of devices) {
-      for (const id of deviceEntityIds(this.hass, d, this._registryEntries)) deviceChildren.add(id);
+      for (const id of deviceEntityIds(this.hass, d, this._registry.entries)) deviceChildren.add(id);
     }
     const ids: string[] = [];
     for (const [id, entity] of Object.entries(this.hass.states)) {
@@ -332,7 +298,7 @@ export class WeatherAlertsCardEditor extends LitElement {
           >`
         : nothing;
       const anyResolved = devices.some(
-        id => resolveDeviceAlertEntities(this.hass, id, this._registryEntries).length > 0,
+        id => resolveDeviceAlertEntities(this.hass, id, this._registry.entries).length > 0,
       );
       // Every device gone: the warning already says why nothing resolves.
       if (anyResolved || missing.length === devices.length) return warning;

@@ -19,20 +19,20 @@ export interface GeoJsonMultiPolygon {
   coordinates: number[][][][];
 }
 
-export interface GeoJsonOtherGeometry {
+interface GeoJsonOtherGeometry {
   type: string;
   coordinates?: unknown;
 }
 
 export type GeoJsonGeometry = GeoJsonPolygon | GeoJsonMultiPolygon | GeoJsonOtherGeometry;
 
-export interface GeoJsonFeature {
+interface GeoJsonFeature {
   type?: string;
   geometry?: GeoJsonGeometry;
   properties?: Record<string, unknown>;
 }
 
-export interface GeoJsonFeatureCollection {
+interface GeoJsonFeatureCollection {
   type?: string;
   features?: GeoJsonFeature[];
 }
@@ -301,7 +301,7 @@ function fmt(n: number): string {
 // an <image> can carry no header; the card fetches it via `map_tiles/access_token`
 // and refreshes it on the frontend's cadence. Only a light raster exists — dark
 // themes invert the tile layer in CSS, the same trick HA's map uses.
-export const MAP_TILES_RASTER_PATH = '/api/map_tiles/raster/{z}/{x}/{y}.png';
+const MAP_TILES_RASTER_PATH = '/api/map_tiles/raster/{z}/{x}/{y}.png';
 export const DEFAULT_TILE_URL = MAP_TILES_RASTER_PATH;
 export const DEFAULT_TILE_ATTRIBUTION = '© OpenStreetMap contributors';
 // Frontend refreshes at 20 min against a 30 min server rotation with two
@@ -343,7 +343,7 @@ const MAX_ZOOM = 16;
 const MAX_TILES = 16;         // hard safety cap; over → no tiles (frame fallback)
 const BBOX_PAD = 0.15;        // fractional bbox padding so the shape isn't flush
 
-export interface MercatorTile {
+interface MercatorTile {
   href: string;
   x: number;
   y: number;

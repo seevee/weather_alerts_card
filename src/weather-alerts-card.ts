@@ -2,13 +2,13 @@ import { LitElement, html, svg, nothing, TemplateResult, PropertyValues } from '
 import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { Connection } from 'home-assistant-js-websocket';
-import { HomeAssistant, WeatherAlertsCardConfig, WeatherAlert, AlertProgress, AlertProvider, ActionConfig, LovelaceGridOptions, ContrastMode, DismissalRecord, EntityRegistryDisplayEntry, HassEntity, DecoPhase, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
+import { HomeAssistant, WeatherAlertsCardConfig, WeatherAlert, AlertProgress, AlertProvider, ActionConfig, LovelaceGridOptions, ContrastMode, DismissalRecord, HassEntity, DecoPhase, PROGRESS_DECO_DEFAULTS, ICON_BORDER_DEFAULTS } from './types';
 import {
   configuredDevices,
   resolveDeviceAlertEntities,
   deviceRegistryEntries,
   deviceHasAnyEntity,
-  subscribeEntityRegistry,
+  RegistrySubscription,
 } from './registry';
 import { staleSinceTs, isStale, STALE_AFTER_S } from './source-health';
 // Re-export for existing test imports.
@@ -61,7 +61,6 @@ import {
   providerColorsEnabled,
   type EventColor,
   resolveContrastMode,
-  sanitizeAlertHtml,
   getDisplayHeadline,
   reflowAlertText,
   summarizeAreaDesc,
@@ -75,6 +74,7 @@ import {
   CLOCK_UNMEASURED_PX,
   type TimelineWindow,
 } from './utils';
+import { sanitizeAlertHtml } from './sanitize';
 import { getAdapter, ENTITY_NAME_PATTERNS, canHandleAny } from './adapters';
 import { actionAttributes, actionDetailKey, requestActionDetails, subscribeActionDetails } from './action-details';
 import {
@@ -307,9 +307,7 @@ export class WeatherAlertsCard extends LitElement {
 
   // Live entity-registry copy. `null` until the WS subscription delivers;
   // resolution helpers fall back to `hass.entities` while it is null.
-  private _registryEntries: EntityRegistryDisplayEntry[] | null = null;
-  private _unsubscribeRegistry: (() => void) | undefined;
-  private _subscribedRegistryConn: Connection | undefined;
+  private _registry = new RegistrySubscription(() => this.requestUpdate());
 
   // cap_alerts geometry mini-map (opt-in via showGeometry). Cache maps a
   // geometry_ref → fetched geometry. A polygon that arrived is immutable for
@@ -405,7 +403,7 @@ export class WeatherAlertsCard extends LitElement {
     this._motionQuery.removeEventListener('change', this._onMotionChange);
     this._unsubscribeDismissals?.();
     this._unsubscribeDismissals = undefined;
-    this._teardownRegistrySubscription();
+    this._registry.teardown();
     this._teardownMapTilesToken();
     document.removeEventListener('visibilitychange', this._onVisibilityChange);
     this._unsubscribeActionDetails?.();
@@ -494,43 +492,7 @@ export class WeatherAlertsCard extends LitElement {
   }
 
   private _maybeSubscribeRegistry(): void {
-    // Only device mode reads the entity registry (to resolve per-alert child
-    // sensors under a device). A plain entity/entities card never touches
-    // _registryEntries, so subscribing would refetch the entire registry on
-    // every entity_registry_updated event for nothing. Gate it on any device.
-    if (configuredDevices(this._config).length === 0) {
-      this._teardownRegistrySubscription();
-      return;
-    }
-    const conn = this.hass?.connection;
-    if (!conn || conn === this._subscribedRegistryConn) return;
-    // New (or first) connection — drop any prior subscription.
-    this._unsubscribeRegistry?.();
-    this._unsubscribeRegistry = undefined;
-    this._subscribedRegistryConn = conn;
-    subscribeEntityRegistry(conn, (entries) => {
-      this._registryEntries = entries;
-      this.requestUpdate();
-    }).then((unsub) => {
-      // The connection (or our own state) may have changed while the
-      // subscribe round-trip was in flight; honour that by tearing the
-      // freshly-acquired subscription down rather than retaining it.
-      if (this._subscribedRegistryConn !== conn) {
-        unsub();
-        return;
-      }
-      this._unsubscribeRegistry = unsub;
-    }).catch(() => {
-      if (this._subscribedRegistryConn === conn) {
-        this._subscribedRegistryConn = undefined;
-      }
-    });
-  }
-
-  private _teardownRegistrySubscription(): void {
-    this._unsubscribeRegistry?.();
-    this._unsubscribeRegistry = undefined;
-    this._subscribedRegistryConn = undefined;
+    this._registry.sync(this.hass?.connection, configuredDevices(this._config).length > 0);
   }
 
   // Out-of-band geometry fetch orchestration. Opt-in (showGeometry) so the
@@ -610,7 +572,7 @@ export class WeatherAlertsCard extends LitElement {
       if (id) ids.add(id);
     }
     for (const deviceId of configuredDevices(this._config)) {
-      for (const entry of deviceRegistryEntries(this.hass, deviceId, this._registryEntries)) {
+      for (const entry of deviceRegistryEntries(this.hass, deviceId, this._registry.entries)) {
         ids.add(entry.entity_id);
       }
     }
@@ -896,7 +858,7 @@ export class WeatherAlertsCard extends LitElement {
   // a guess, so render() shows an empty shell until one does.
   private _registryPending(): boolean {
     return configuredDevices(this._config).length > 0
-      && this._registryEntries === null && !this.hass?.entities;
+      && this._registry.entries === null && !this.hass?.entities;
   }
 
   private _getAllEntities(): string[] {
@@ -915,7 +877,7 @@ export class WeatherAlertsCard extends LitElement {
       // Device order is config order (`device` first, then `devices`), which is
       // what makes "first seen wins" in dedup's phase 0 a stable choice.
       for (const deviceId of configuredDevices(this._config)) {
-        for (const id of resolveDeviceAlertEntities(this.hass, deviceId, this._registryEntries)) {
+        for (const id of resolveDeviceAlertEntities(this.hass, deviceId, this._registry.entries)) {
           if (!seen.has(id)) {
             seen.add(id);
             result.push(id);
@@ -958,7 +920,7 @@ export class WeatherAlertsCard extends LitElement {
 
   private _deviceHasAnyEntity(deviceId: string): boolean {
     if (!this.hass) return false;
-    return deviceHasAnyEntity(this.hass, deviceId, this._registryEntries);
+    return deviceHasAnyEntity(this.hass, deviceId, this._registry.entries);
   }
 
   // Set when applyDismissals produces a changed map during render; persisted
@@ -1122,18 +1084,28 @@ export class WeatherAlertsCard extends LitElement {
     });
   }
 
-  private _onSwipePointerUp(alert: WeatherAlert, e: PointerEvent): void {
-    if (!this._swipeState || this._swipeState.id !== alert.id) return;
-    if (e.pointerId !== this._swipePointerId) return;
+  // The end of a gesture, released or cancelled: let go of the pointer and the
+  // pending frame, and hand back the state the gesture ended in. Null when the
+  // event is not this alert's tracked pointer.
+  private _endSwipe(alert: WeatherAlert, e: PointerEvent): { offset: number; locked: boolean; cardWidth: number } | null {
+    const state = this._swipeState;
+    if (!state || state.id !== alert.id) return null;
+    if (e.pointerId !== this._swipePointerId) return null;
     const target = e.currentTarget as HTMLElement;
     if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
     if (this._swipeRAF !== null) {
       cancelAnimationFrame(this._swipeRAF);
       this._swipeRAF = null;
     }
-    const { offset, cardWidth, locked } = this._swipeState;
     this._swipeState = null;
     this._swipePointerId = null;
+    return state;
+  }
+
+  private _onSwipePointerUp(alert: WeatherAlert, e: PointerEvent): void {
+    const ended = this._endSwipe(alert, e);
+    if (!ended) return;
+    const { offset, cardWidth, locked } = ended;
     if (locked) {
       // Suppress the synthesized click that follows a mouse drag, so the
       // header's @click=_toggleDetails doesn't fire after a swipe. Auto-clears
@@ -1155,17 +1127,7 @@ export class WeatherAlertsCard extends LitElement {
   }
 
   private _onSwipePointerCancel(alert: WeatherAlert, e: PointerEvent): void {
-    if (!this._swipeState || this._swipeState.id !== alert.id) return;
-    if (e.pointerId !== this._swipePointerId) return;
-    const target = e.currentTarget as HTMLElement;
-    if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
-    if (this._swipeRAF !== null) {
-      cancelAnimationFrame(this._swipeRAF);
-      this._swipeRAF = null;
-    }
-    this._swipeState = null;
-    this._swipePointerId = null;
-    this.requestUpdate();
+    if (this._endSwipe(alert, e)) this.requestUpdate();
   }
 
   private _swipeCardStyle(alert: WeatherAlert, baseStyle: string): string {
@@ -1614,7 +1576,7 @@ export class WeatherAlertsCard extends LitElement {
       }
       let hasParseable = false;
       let hasErrored = false;
-      for (const entry of deviceRegistryEntries(this.hass, deviceId, this._registryEntries)) {
+      for (const entry of deviceRegistryEntries(this.hass, deviceId, this._registry.entries)) {
         const id = entry.entity_id;
         if (COMMAND_DOMAINS.has(id.split('.', 1)[0] ?? '')) continue;
         // NINA's per-field sensors go `unavailable` whenever their slot is

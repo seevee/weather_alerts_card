@@ -77,3 +77,20 @@ describe('card bundle sources', () => {
     }
   });
 });
+
+describe('DOMPurify', () => {
+  // sanitize.ts registers a hook at import, which no bundler can shake out, so
+  // a module the editor shares must not import it: that put all of DOMPurify
+  // in the editor file, which sanitizes nothing.
+  const importers = (spec: RegExp): string[] => Object.entries(sources)
+    .filter(([, code]) => spec.test(code))
+    .map(([path]) => path.replace('../src/', ''));
+
+  it('is imported by sanitize.ts alone', () => {
+    expect(importers(/from 'dompurify'/)).toEqual(['sanitize.ts']);
+  });
+
+  it('reaches the card through sanitize.ts and nothing the editor loads', () => {
+    expect(importers(/from '\.\.?\/sanitize'/)).toEqual(['weather-alerts-card.ts']);
+  });
+});

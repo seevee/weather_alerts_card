@@ -142,7 +142,6 @@ describe('resolveDeviceAlertEntities', () => {
 type CardInternals = Omit<WeatherAlertsCard, never> & {
   setConfig(config: WeatherAlertsCardConfig): void;
   _config?: WeatherAlertsCardConfig;
-  _registryEntries: EntityRegistryDisplayEntry[] | null;
   _dismissals: Map<string, DismissalRecord>;
   _dismissalsScope: string;
   _scopeHash: string;
@@ -478,7 +477,7 @@ describe('WeatherAlertsCard render in device mode', () => {
 
   it('re-renders when registry subscription delivers entries after initial paint', async () => {
     // Start with empty registry but a live connection so the WS subscription
-    // path takes over and `_registryEntries` populates asynchronously.
+    // path takes over and `_registry.entries` populates asynchronously.
     const mock = makeMockConnection([]);
     const hass = {
       states: { [ALERT_ID]: { state: 'moderate', attributes: capAlertAttrs({ event: 'Frost' }) } },
