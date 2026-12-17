@@ -1083,11 +1083,16 @@ describe('WeatherAlertsCard._brokenSources: MeteoGal', () => {
     const NEXT = 'sensor.a_coruna_upcoming_warning_level';
     const card = makeCard();
     card.setConfig({ type: 'custom:weather-alerts-card', device: DEVICE });
-    card.hass = makeHass(
+    const hass = (next: { state: string; attributes: Record<string, unknown> }) => makeHass(
       [entry(NOW, DEVICE, { platform: 'meteogal' }), entry(NEXT, DEVICE, { platform: 'meteogal' })],
-      { [NOW]: { state: 'none', attributes }, [NEXT]: { state: 'none', attributes } },
+      { [NOW]: { state: 'none', attributes }, [NEXT]: next },
       { [DEVICE]: { id: DEVICE, name: 'A Coruña' } },
     );
+    card.hass = hass({ state: 'none', attributes });
     expect(card._brokenSources()).toEqual([]);
+    // Control: the device walk does look at its sensors. One showing a warning
+    // with no answer yet makes the device dark.
+    card.hass = hass({ state: 'yellow', attributes: { ...attributes, warning_id: 3, type: 'wind_gust', level: 'yellow' } });
+    expect(card._brokenSources()).toEqual([{ name: 'A Coruña' }]);
   });
 });

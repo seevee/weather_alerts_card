@@ -580,9 +580,13 @@ describe('action details: MeteoGal', () => {
   });
 
   // The sensor's part comes from the registry, not from the warning it shows,
-  // which can be gone from the answer or shown by both sensors for a moment.
-  it('hands each sensor its part whatever warning it shows', async () => {
-    const states = { [NOW]: showing(9), [NEXT]: showing(1) };
+  // which can be gone from the answer (9, just ended) or shown by both sensors
+  // for a moment (1 on both).
+  it.each([
+    ['its shown warning has ended', 9, 3],
+    ['both sensors show the same warning', 1, 1],
+  ])('hands each sensor its part when %s', async (_case, nowShows, nextShows) => {
+    const states = { [NOW]: showing(nowShows), [NEXT]: showing(nextShows) };
     const { hass } = makeMeteoGal(states, all(GUST_NOW, GUST_LATER));
     await answer(hass, [NOW, NEXT]);
     expect(ids(NOW, states)).toEqual(['meteogal_1']);
@@ -620,13 +624,15 @@ describe('action details: MeteoGal', () => {
   // locations keep their lists, and the failed one stays keyed, so dark.
   it('leaves only the failed sensor without a list', async () => {
     const states = { [NOW]: showing(1), [SEA]: showing(5) };
-    const { hass } = makeMeteoGal(states, (m) => (target(m) === SEA
+    const { hass, send } = makeMeteoGal(states, (m) => (target(m) === SEA
       ? Promise.reject(new Error('Update failed'))
       : Promise.resolve({ response: { [NOW]: { warnings: [GUST_NOW] } } })));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await answer(hass, [NOW, SEA]);
     warn.mockRestore();
 
+    // Both were asked; only the sea zone's call failed.
+    expect(calls(send, 'call_service').map(target).sort()).toEqual([NOW, SEA].sort());
     expect(ids(NOW, states)).toEqual(['meteogal_1']);
     expect(actionAttributes(SEA, states[SEA])).not.toHaveProperty('meteogal_warnings');
     expect(actionDetailKey(states[SEA])).not.toBeNull();
