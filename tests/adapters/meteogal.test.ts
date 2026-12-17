@@ -90,7 +90,7 @@ describe('MeteoGalAdapter', () => {
       description: 'Vientos del sudoeste con intervalos de fuerza 7.',
       instruction: '',
       url: 'https://www.meteogalicia.gal/web/predicion/avisos/1',
-      headline: 'Viento en el mar · Coruña Noroeste (mar)',
+      headline: '',
       areaDesc: 'Coruña Noroeste (mar)',
       zones: [],
       eventCode: '',
@@ -99,7 +99,7 @@ describe('MeteoGalAdapter', () => {
       severityInferred: false,
       certaintyInferred: false,
       iconHint: 'gale',
-      colorHint: '#FFC800',
+      colorHint: '#E0D700',
     });
   });
 
@@ -110,9 +110,9 @@ describe('MeteoGalAdapter', () => {
       { ...GUST, warning_id: 7, level: 'red' },
     ));
     expect(alerts.map(a => [a.severity, a.colorHint])).toEqual([
-      ['moderate', '#FFC800'],
+      ['moderate', '#E0D700'],
       ['severe', '#FF9900'],
-      ['extreme', '#D8001E'],
+      ['extreme', '#D23333'],
     ]);
     expect(alerts[1]?.event).toBe('Racha máxima de viento');
     expect(alerts[1]?.iconHint).toBe('wind');
@@ -126,7 +126,6 @@ describe('MeteoGalAdapter', () => {
     const [sea, gust] = adapter.parseAlerts(withList(noName, noZone));
     expect(sea?.event).toBe('Wind at sea');
     expect(gust?.event).toBe('Wind gusts');
-    expect(gust?.headline).toBe('Wind gusts');
     expect(gust?.areaDesc).toBe('');
   });
 

@@ -1,5 +1,5 @@
 import { AlertAdapter, AlertProvider, AlertSeverity, WeatherAlert } from '../types';
-import { meteoalarmTokenColorHex, parseTimestamp } from '../utils';
+import { parseTimestamp } from '../utils';
 
 // MeteoGalicia (Galicia, Spain), through the MeteoGal custom integration
 // (iago-veiga/ha-meteogal), one device per location (concello) or marine zone.
@@ -27,6 +27,14 @@ const LEVELS: Record<string, { severity: AlertSeverity; label: string }> = {
   yellow: { severity: 'moderate', label: 'Yellow' },
   orange: { severity: 'severe', label: 'Orange' },
   red: { severity: 'extreme', label: 'Red' },
+};
+
+// The colors MeteoGalicia paints each level with in its warnings RSS, for
+// `colorHint` (the issuer's own color, used under `providerColors`).
+const LEVEL_COLORS: Record<string, string> = {
+  yellow: '#E0D700',
+  orange: '#FF9900',
+  red: '#D23333',
 };
 
 // `type` slug → an English name, used for the icon lookup and as the event name
@@ -96,7 +104,7 @@ export class MeteoGalAdapter implements AlertAdapter {
     // description ("Vento no mar").
     const event = text(w['event']).trim() || known?.name || type;
     const zone = text(w['zone']).trim();
-    const colorHint = meteoalarmTokenColorHex(level);
+    const colorHint = LEVEL_COLORS[level];
 
     return {
       id: `meteogal_${text(w['warning_id']) || `${type}_${text(w['start'])}`}`,
@@ -111,7 +119,8 @@ export class MeteoGalAdapter implements AlertAdapter {
       description: text(w['description']).trim(),
       instruction: '',
       url: WARNINGS_URL,
-      headline: zone ? `${event} · ${zone}` : event,
+      // Event and zone are already the title and the area.
+      headline: '',
       areaDesc: zone,
       zones: [],
       // MeteoGal's type is the integration's own slug, not an issuer code;

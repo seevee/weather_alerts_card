@@ -356,12 +356,11 @@ entities:
 colorTheme: meteoalarm
 ```
 
-The [MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration reads
-MeteoGalicia, the Galician regional weather service. Each location (a concello) is a
-device, and so is each marine zone you add for wind-at-sea and wave warnings, which
-MeteoGalicia issues per sea zone and never assigns to a concello (marine zones need a
-MeteoGal release that has them). Entity ids follow your
-Home Assistant language, so yours will differ from the example.
+The [MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration, 2027.1.0
+or later, reads MeteoGalicia, the Galician regional weather service. Each location (a
+concello) is a device, and so is each marine zone you add for wind-at-sea and wave
+warnings, which MeteoGalicia issues per sea zone and never assigns to a concello. Entity
+ids follow your Home Assistant language, so yours will differ from the example.
 
 Each device has two level sensors, current and upcoming, and they work as GeoSphere's
 do. Each shows a single warning and no list; the card calls the integration's
@@ -378,12 +377,13 @@ sensor shows as an unavailable source; if a later one fails, the card keeps the 
 it had. Either way it tries again after five minutes.
 
 The event name is MeteoGalicia's own name for the warning type, in the language the
-integration fetches (Galician or Spanish); a MeteoGal release that does not send one gets
-an English name from the type. The area line is the zone the warning was issued for,
+integration fetches (Galician or Spanish); a warning whose type the bulletin no longer
+names gets an English name from the type. The area line is the zone the warning was issued for,
 which is often wider than the concello ("Noroeste de A Coruña"), or the marine zone.
 MeteoGalicia's levels are yellow, orange and red; under the default `severity` theme,
-yellow (moderate) paints orange, so `colorTheme: meteoalarm` or `providerColors: true`
-keeps MeteoGalicia's own colours. The warning type is the integration's own slug, not a
+yellow (moderate) paints orange. `providerColors: true` paints MeteoGalicia's own
+colours, the ones of its warnings feed, and `colorTheme: meteoalarm` the MeteoAlarm
+ones. The warning type is the integration's own slug, not a
 code MeteoGalicia publishes, so the card sets no event code: `eventCodes` hides every
 MeteoGalicia warning and `excludeEventCodes` leaves them alone.
 
