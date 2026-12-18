@@ -83,6 +83,19 @@ describe('getAdapter', () => {
     expect(canHandleAny({ attribution, state_class: 'measurement' })).toBe(false);
   });
 
+  it('returns MeteoGal adapter for explicit meteogal provider', () => {
+    expect(getAdapter('meteogal', {}).provider).toBe('meteogal');
+  });
+
+  it('auto-detects a MeteoGal level sensor, and leaves its other sensors alone', () => {
+    const attribution = 'MeteoGalicia · Xunta de Galicia';
+    const level = { attribution, device_class: 'enum', options: ['none', 'yellow', 'orange', 'red'] };
+    expect(getAdapter(undefined, level).provider).toBe('meteogal');
+    expect(canHandleAny(level)).toBe(true);
+    expect(canHandleAny({ attribution, state_class: 'measurement' })).toBe(false);
+    expect(canHandleAny({ attribution, device_class: 'enum', options: ['good', 'fair', 'moderate'] })).toBe(false);
+  });
+
   it('returns MSN adapter for explicit msn provider', () => {
     const adapter = getAdapter('msn', {});
     expect(adapter.provider).toBe('msn');

@@ -1,6 +1,6 @@
 # Weather Alerts Card
 
-One card for weather and hazard alerts from thirteen Home Assistant integrations. It detects the provider behind each sensor and renders every alert the same way: a severity color, a progress bar from onset to expiry, the agency's own text, and a map of the affected area where the feed carries one. Sources: NWS (US), ECCC (Canada), MeteoAlarm (Europe), DWD (Germany), MeteoSwiss (Switzerland), NINA (German civil protection), NSW RFS (Australian bushfire), INMET (Brazil), BoM (Australia), GeoSphere (Austria), PirateWeather, MSN Weather, and CAP Alerts (multi-region).
+One card for weather and hazard alerts from fourteen Home Assistant integrations. It detects the provider behind each sensor and renders every alert the same way: a severity color, a progress bar from onset to expiry, the agency's own text, and a map of the affected area where the feed carries one. Sources: NWS (US), ECCC (Canada), MeteoAlarm (Europe), DWD (Germany), MeteoSwiss (Switzerland), NINA (German civil protection), NSW RFS (Australian bushfire), INMET (Brazil), BoM (Australia), GeoSphere (Austria), MeteoGalicia (Galicia, Spain), PirateWeather, MSN Weather, and CAP Alerts (multi-region).
 
 [![Weather Alerts Card](https://raw.githubusercontent.com/seevee/weather_alerts_card/main/img/hero-adaptive.svg)](https://raw.githubusercontent.com/seevee/weather_alerts_card/main/img/hero-light.webp)
 
@@ -15,7 +15,7 @@ is the same material with more room to breathe, plus per-provider setup detail.
 
 ## Features
 
-- **Multi-provider** — NWS (US), BoM (Australia), MeteoAlarm (Europe), DWD (Germany), MeteoSwiss (Switzerland), ECCC (Canada), NINA (German civil protection), NSW RFS (Australian bushfire), INMET (Brazil), GeoSphere (Austria), PirateWeather, MSN Weather, and CAP Alerts (multi-region) with auto-detection
+- **Multi-provider** — NWS (US), BoM (Australia), MeteoAlarm (Europe), DWD (Germany), MeteoSwiss (Switzerland), ECCC (Canada), NINA (German civil protection), NSW RFS (Australian bushfire), INMET (Brazil), GeoSphere (Austria), MeteoGalicia (Galicia, Spain), PirateWeather, MSN Weather, and CAP Alerts (multi-region) with auto-detection
 - **Color themes** — severity-based (default), NWS official event colors, MeteoAlarm awareness level colors, or ECCC public-alert colors, plus an opt-in override that paints each alert in the color its issuing agency published (ECCC, MeteoAlarm, INMET)
 - **Time progress bars** — elapsed/remaining time with relative and absolute timestamps
 - **Alert headlines** — contextual subtitle from provider data, with optional redundancy filtering
@@ -286,7 +286,7 @@ Then click the Download button, and click Reload when prompted.
 | `device` | — | HA `device_id` — auto-discovers all per-alert sensors under that device and re-discovers as alerts come and go. CAP Alerts and NINA both produce this shape. Can be combined with `entity`/`entities` or used on its own. |
 | `devices` | — | Additional device ids, the same shape `entities` gives `entity`. Every CAP Alerts entry is one provider × one scope, so a home zone plus a GPS tracker, or NWS plus GDACS, is two devices. The same alert seen through two devices is shown once; each device that goes dark is named on its own. |
 | `sources` | — | Feed `source` attribute values to auto-collect (e.g. `['nsw_rural_fire_service_feed']`). Harvests **every** entity whose `source` attribute matches, re-scanning each render so per-incident entities appear and vanish with the live feed — no volatile `geo_location.*` ids to hand-list. Independent of `provider` (each collected entity still auto-detects its adapter). Can be used on its own or combined with `entity`/`entities`/`device`. |
-| `provider` | auto-detect | `'nws'`, `'bom'`, `'meteoalarm'`, `'dwd'`, `'nina'`, `'meteoswiss'`, `'eccc'`, `'nsw_rfs'`, `'inmet'`, `'pirateweather'`, `'msn'`, `'geosphere'`, `'cap'` |
+| `provider` | auto-detect | `'nws'`, `'bom'`, `'meteoalarm'`, `'dwd'`, `'nina'`, `'meteoswiss'`, `'eccc'`, `'nsw_rfs'`, `'inmet'`, `'pirateweather'`, `'msn'`, `'geosphere'`, `'meteogal'`, `'cap'` |
 | `title` | — | Card header title |
 | `zones` | — | Restrict to specific zone codes, matched against each alert's zone list. Populated by CAP Alerts (UGC/SAME/EMMA_ID/NUTS and any other geocode scheme). The recommended NWS integration doesn't emit zone codes, and neither does BoM's new API, so this doesn't apply to them. **Alerts with no matching zone are hidden**, so setting `zones` on a provider that carries none hides everything |
 | `sortOrder` | `'default'` | `'default'`, `'onset'`, `'severity'`, `'distance'`. The `'distance'` option lists incidents nearest your reference point first (HA home, or `myLocationEntity`); area warnings have no distance and sort ahead of every point incident, since they already cover the reference point, then severity and onset break ties; with no reference point it behaves as `'default'`. The `'onset'` option uses the severity of an event to break ties between events with the same onset timestamp. |
@@ -295,7 +295,7 @@ Then click the Download button, and click Reload when prompted.
 | `maxDistanceKm` | — | Hide incidents further than this many **kilometres** from your reference point — the Home Assistant home location (`latitude`/`longitude` under Settings → System → General) unless `myLocationEntity` is set. Opt-in; the YAML value is always km whatever your unit system, though the visual editor shows and accepts miles on a US-customary install. Only applies to point-incident providers that publish a real location (currently NSW RFS and CAP Alerts point feeds) — area warnings (NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA, INMET, PirateWeather, MSN Weather, and CAP Alerts entities with no marker) have no distance and are never filtered. Ignored when no reference point resolves. Only ever narrows — the upstream `geo_location` integration may apply its own radius before alerts reach the card |
 | `myLocationEntity` | — | A `device_tracker`, `person`, or `zone` entity whose `latitude`/`longitude` replace the HA home location as the card's reference point — the origin of `maxDistanceKm`, `sortOrder: distance`, the detail panel's distance row, and the `showMyLocation` marker. Falls back to HA home when the entity is missing or has no coordinates (a router-based tracker), never to "no filtering". Use a zone for a fixed location, e.g. to match a `geo_location` integration configured somewhere other than HA home |
 | `colorTheme` | `'severity'` | `'severity'`, `'nws'`, `'meteoalarm'`, `'eccc'` — the palette every alert is painted from. `'nws'` keys off the event name (NWS's official per-event colors, applied to any provider whose events read like NWS's; anything unmatched falls back to the severity tier); `'meteoalarm'` and `'eccc'` are those agencies' four-tier palettes keyed by severity |
-| `providerColors` | `false` | `true` paints each alert in the color its issuing agency published for it, over whatever `colorTheme` selects: ECCC's `red`/`orange`/`yellow`/`grey` tag, MeteoAlarm's awareness color (natively or through CAP Alerts), INMET's hex. Alerts whose provider publishes no color keep the `colorTheme` palette. `colorTheme: 'eccc'` turns this on by default, because that theme always meant it |
+| `providerColors` | `false` | `true` paints each alert in the color its issuing agency published for it, over whatever `colorTheme` selects: ECCC's `red`/`orange`/`yellow`/`grey` tag, MeteoAlarm's awareness color (natively or through CAP Alerts), MeteoGalicia's level color, INMET's hex. Alerts whose provider publishes no color keep the `colorTheme` palette. `colorTheme: 'eccc'` turns this on by default, because that theme always meant it |
 | `enhanceContrast` | `'subtle'` | `'off'`, `'subtle'`, `'strict'` — boost foreground colors for NWS/MeteoAlarm events whose raw hex reads poorly against the active theme's card background, applied per event, per theme mode, and only in the direction where it fails. `'subtle'` (default) uses a text tier (~2:1 for icon/label) and a stricter progress tier (~1.3:1 for progress-bar fill, which catches near-invisible tints like yellow Tornado Watch). `'strict'` tightens both tiers (text ~3:1, progress ~2:1) toward WCAG AA-ish guarantees. `'off'` always renders raw theme hex values. Events that already read cleanly (e.g. Tornado Warning) render unchanged in all modes. |
 | `eventCodes` | — | Event codes to include, e.g. `['SVR', 'TOR']` (NWS) or `['31', '95']` (DWD) |
 | `excludeEventCodes` | — | Event codes to exclude, e.g. `['SCY']` (NWS) or `['22']` (DWD) |
@@ -511,6 +511,18 @@ entities:
   - sensor.wien_advance_warning_level
 ```
 
+**MeteoGalicia warnings** ([MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration 2027.1.0 or later; the current and the upcoming level sensor of each location, and of a marine zone if you add one)
+```yaml
+type: custom:weather-alerts-card
+entity: sensor.a_coruna_warning_level
+entities:
+  - sensor.a_coruna_upcoming_warning_level
+  # a marine zone, if you added one
+  - sensor.coruna_noroeste_mar_warning_level
+  - sensor.coruna_noroeste_mar_upcoming_warning_level
+providerColors: true
+```
+
 **CAP Alerts — auto-discover all per-alert sensors under a device**
 
 The [CAP Alerts integration](https://github.com/seevee/cap_alerts) creates one
@@ -563,6 +575,7 @@ The card auto-detects the provider from entity attributes. Any integration that 
 | PirateWeather | Global | [Pirate-Weather/pirate-weather-ha](https://github.com/Pirate-Weather/pirate-weather-ha) |
 | MSN Weather | Global | [42bios/ha-msn-weather](https://github.com/42bios/ha-msn-weather) |
 | GeoSphere | Austria | Built-in [geosphere_austria_warnings](https://www.home-assistant.io/integrations/geosphere_austria_warnings/), Home Assistant 2026.12 and later — list the active and the advance warning-level sensor; the card fetches every warning and its text through the integration's `get_warnings` action |
+| MeteoGalicia | Galicia (Spain) | [iago-veiga/ha-meteogal](https://github.com/iago-veiga/ha-meteogal) 2027.1.0 or later — list the current and the upcoming warning-level sensor of each location or marine zone; the card fetches every warning and its text through the integration's `get_warnings` action |
 | CAP Alerts | Multi-region: NWS, ECCC, MeteoAlarm, BBK / NINA, Australia (NSW, QLD, WA, TAS), GeoSphere Austria, U.S. tsunami centers, GDACS, and WMO | [seevee/cap_alerts](https://github.com/seevee/cap_alerts) — one sensor per active alert; pair with `device:` for auto-discovery. Its WMO provider reads about 100 national weather services that have no dedicated integration |
 
 > **Note on ECCC.** For Environment and Climate Change Canada alerts, [CAP Alerts](https://github.com/seevee/cap_alerts) with its ECCC provider is the recommended source: it reads the fuller NAAD feed and carries the alert polygons. From card 3.10 the built-in `environment_canada` integration works as well, with no extra setup. The HACS `environment_canada` fork is deprecated in 4.0: the card reads it until 5.0 and no longer. See [Canada: ECCC via CAP Alerts](#canada-eccc-via-cap-alerts) below.
@@ -648,6 +661,7 @@ Geometry is a tier: **polygon** (fetched out of band by `geometry_ref`, with `bb
 | PirateWeather | card adapter | none | — | no | Raw `severity`; tilde when empty or unknown | Absent | S, X |
 | MSN Weather | card adapter (`msn_weather`) | none | — | no | Raw `significance` code (R, O, Y, B), else the `severity` or `level` text; tilde when neither is recognised | Absent | S, X |
 | GeoSphere, built-in | card adapter (`geosphere_austria_warnings`), from an action on HA 2026.12+: `get_warnings`, card 4.0 and later | none | — | no | Raw `level` (yellow moderate, orange severe, red extreme) | Absent | E (the warning type: `storm`, `rain`, `snow`, `black_ice`, `thunderstorm`, `heat`, `cold`), S, X |
+| MeteoGalicia | card adapter (`meteogal`), from an action: `get_warnings`, card 4.0 and later | none | — | no | Raw `level` (yellow moderate, orange severe, red extreme) | Absent | S, X. E hides everything: the warning type is the integration's own slug, not an issuer code, so the adapter sets none |
 | CAP Alerts: NWS | cap_alerts (zone, GPS, tracker) | polygon or none | The warning's own polygon on storm-based warnings; zone-based alerts carry no shape, only `geocodes.UGC` | no | VTEC significance (warning severe, watch moderate, advisory minor; tornado and extreme-wind warnings extreme), else CAP; never marked | Raw CAP | Z (UGC, SAME), E (`parameters.NationalWeatherService`, `parameters.SAME`; the 1.x `event_code_*` keys still read), S, X |
 | CAP Alerts: ECCC | cap_alerts (province, GPS, tracker) | polygon | Severe thunderstorm and tornado warnings: the forecaster-drawn threat area; everything else the union of the zone polygons | rare (zero-radius circles) | Raw CAP; never marked | Raw CAP | Z (CLC, SGC), S, X. E hides everything: the CAP-CP event code lives in `parameters` |
 | CAP Alerts: MeteoAlarm | cap_alerts (country, region, GPS, tracker) | none in practice | Feeds publish EMMA region codes, not polygons (0 across ~5,900 areas sampled) | no | Awareness colour (yellow moderate, orange severe, red extreme), else CAP; never marked. The colour also drives the `meteoalarm` palette | Raw CAP | Z (EMMA_ID, NUTS), S, X. E hides everything |

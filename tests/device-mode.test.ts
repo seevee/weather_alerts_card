@@ -1059,3 +1059,39 @@ describe('WeatherAlertsCard with multiple devices (#256)', () => {
     cleanup();
   });
 });
+
+// MeteoGal follows GeoSphere: a level sensor in `none` shows no warning and is
+// a quiet source with nothing to ask; one showing a warning is dark until the
+// action has answered.
+describe('WeatherAlertsCard._brokenSources: MeteoGal', () => {
+  const NOW = 'sensor.a_coruna_warning_level';
+  const attributes = { device_class: 'enum', options: ['none', 'yellow', 'orange', 'red'], attribution: 'MeteoGalicia · Xunta de Galicia' };
+
+  it('reads a sensor in none as quiet and one waiting on its warning as dark', () => {
+    const card = makeCard();
+    card.setConfig({ type: 'custom:weather-alerts-card', entity: NOW });
+    card.hass = makeHass([entry(NOW, DEVICE, { platform: 'meteogal' })], { [NOW]: { state: 'none', attributes } });
+    expect(card._brokenSources()).toEqual([]);
+    card.hass = makeHass([entry(NOW, DEVICE, { platform: 'meteogal' })], {
+      [NOW]: { state: 'yellow', attributes: { ...attributes, warning_id: 1, type: 'wind_gust', level: 'yellow' } },
+    });
+    expect(card._brokenSources()).toHaveLength(1);
+  });
+
+  it('reads a device whose level sensors are in none as quiet', () => {
+    const NEXT = 'sensor.a_coruna_upcoming_warning_level';
+    const card = makeCard();
+    card.setConfig({ type: 'custom:weather-alerts-card', device: DEVICE });
+    const hass = (next: { state: string; attributes: Record<string, unknown> }) => makeHass(
+      [entry(NOW, DEVICE, { platform: 'meteogal' }), entry(NEXT, DEVICE, { platform: 'meteogal' })],
+      { [NOW]: { state: 'none', attributes }, [NEXT]: next },
+      { [DEVICE]: { id: DEVICE, name: 'A Coruña' } },
+    );
+    card.hass = hass({ state: 'none', attributes });
+    expect(card._brokenSources()).toEqual([]);
+    // Control: the device walk does look at its sensors. One showing a warning
+    // with no answer yet makes the device dark.
+    card.hass = hass({ state: 'yellow', attributes: { ...attributes, warning_id: 3, type: 'wind_gust', level: 'yellow' } });
+    expect(card._brokenSources()).toEqual([{ name: 'A Coruña' }]);
+  });
+});

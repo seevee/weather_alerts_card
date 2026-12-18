@@ -2,13 +2,14 @@ import type { HassEntity, HomeAssistant } from './types';
 import { isStrippedNinaSlot } from './adapters/nina';
 import { ECCC_CORE_LISTS, coreEcccAlertsKey, fromCoreEcccAlert } from './adapters/eccc';
 import { GEOSPHERE_LISTS, GEOSPHERE_WARNINGS_KEY, geosphereWarningKey } from './adapters/geosphere';
+import { METEOGAL_WARNINGS_KEY, meteogalWarningKey } from './adapters/meteogal';
 
 // Alert data that an integration serves through an action instead of entity
 // attributes (#403, #205).
 //
 // The card asks for it here, outside render, and hands the answer to the
 // adapter as if it were the entity's attributes, so each adapter parses one
-// shape whichever way the alert arrived. Three sources today:
+// shape whichever way the alert arrived. Four sources today:
 //
 //   - NINA on Home Assistant 2026.11+. The warning slot carries `id` alone;
 //     `nina.get_details` returns the rest under the attribute names the
@@ -19,6 +20,9 @@ import { GEOSPHERE_LISTS, GEOSPHERE_WARNINGS_KEY, geosphereWarningKey } from './
 //   - Core `geosphere_austria_warnings` on Home Assistant 2026.12+. Its level
 //     sensors carry one warning each and no text; `get_warnings` returns the
 //     active and the advance list, and each sensor is handed its own.
+//   - MeteoGal (MeteoGalicia, custom). Same shape as GeoSphere, but
+//     `meteogal.get_warnings` is an entity action that answers with every
+//     warning of the location; each level sensor is handed its own part.
 //
 // State is shared on purpose. Every card on a dashboard uses one answer per
 // alert, and a card rebuilt by a view change starts with the text already in
@@ -105,6 +109,14 @@ const SOURCES: ActionSource[] = [
       return warning === null ? null : `geosphere:${warning}`;
     },
     fetch: fetchGeoSphereWarnings,
+  },
+  {
+    platform: 'meteogal',
+    key: (entity) => {
+      const warnings = meteogalWarningKey(entity.attributes);
+      return warnings === null ? null : `meteogal:${warnings}`;
+    },
+    fetch: fetchMeteoGalWarnings,
   },
 ];
 
@@ -311,6 +323,42 @@ async function fetchGeoSphereWarnings(hass: HomeAssistant, entityIds: string[]):
     }
   }));
   return overlay;
+}
+
+// MeteoGal: `get_warnings` is an entity action, answered per entity id with
+// `{ warnings: [...] }`, every warning of the sensor's location, in force and
+// ahead, each with an `active` flag. Each sensor is handed its own part, as
+// GeoSphere's are, and the registry says which part a sensor stands for (its
+// translation key), not the warning it happens to show. One call per entity,
+// so a call the action rejects for one sensor leaves the others lit.
+const METEOGAL_LISTS: Record<string, string> = { warning_level: 'active', upcoming_warning_level: 'upcoming' };
+
+async function fetchMeteoGalWarnings(hass: HomeAssistant, entityIds: string[]): Promise<Overlay> {
+  const overlay: Overlay = {};
+  const byEntry = await groupByConfigEntry(hass, entityIds, METEOGAL_LISTS);
+  const members = [...byEntry.values()].flat();
+  await Promise.all(members.map(async ({ entityId, list }) => {
+    const response = await callForResponse(hass, 'meteogal', 'get_warnings', { target: { entity_id: entityId } });
+    const answer = response?.[entityId];
+    const items = isRecord(answer) ? answer['warnings'] : undefined;
+    if (!Array.isArray(items)) return;
+    const now = Date.now();
+    overlay[entityId] = {
+      [METEOGAL_WARNINGS_KEY]: items.filter(isRecord).filter(r => meteogalPhase(r, now) === METEOGAL_LISTS[list]),
+    };
+  }));
+  return overlay;
+}
+
+// MeteoGal's own `active` flag (the action leaves out ended warnings), else
+// the warning's times. Null for one that has ended or has no usable start.
+function meteogalPhase(warning: Record<string, unknown>, now: number): 'active' | 'upcoming' | null {
+  if (typeof warning['active'] === 'boolean') return warning['active'] ? 'active' : 'upcoming';
+  const time = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : NaN);
+  const start = time(warning['start']);
+  const end = time(warning['end']);
+  if (Number.isNaN(start) || end <= now) return null;
+  return start <= now ? 'active' : 'upcoming';
 }
 
 /** @internal test hook: forget every answer, failure and listener. */

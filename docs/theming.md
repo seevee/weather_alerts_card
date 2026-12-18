@@ -29,7 +29,7 @@ INMET event the table does not know drops to the severity tier.
 
 Some agencies publish a color with each alert: ECCC tags every alert red, orange, yellow
 or grey, MeteoAlarm members carry an awareness color (natively or through CAP Alerts),
-and INMET sends a literal hex. `providerColors: true` paints each such alert in that
+MeteoGalicia paints each level in its warnings feed, and INMET sends a literal hex. `providerColors: true` paints each such alert in that
 color and leaves the rest of the card on the `colorTheme` palette, so a mixed card never
 invents a color for an alert whose issuer did not supply one.
 
