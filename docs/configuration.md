@@ -158,8 +158,8 @@ colors by event name, so it also lights up ECCC, BoM or NSW RFS events that read
 NWS's, and drops to the severity tier for anything it does not recognise. `'meteoalarm'`
 and `'eccc'` are those agencies' four-tier palettes keyed by severity. With
 `providerColors: true`, an alert that carries the color its issuer published (ECCC's
-red/orange/yellow/grey tag, MeteoAlarm's awareness color, INMET's hex) is painted in it,
-and the rest of the card keeps the `colorTheme` palette. `colorTheme: 'eccc'` turns the
+red/orange/yellow/grey tag, MeteoAlarm's awareness color, MeteoGalicia's level color,
+INMET's hex) is painted in it, and the rest of the card keeps the `colorTheme` palette. `colorTheme: 'eccc'` turns the
 override on unless you set it `false`, because that theme always meant exactly this. See
 [Theming](./theming) for what each palette looks like.
 

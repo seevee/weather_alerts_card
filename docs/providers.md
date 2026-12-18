@@ -353,7 +353,7 @@ entities:
   # a marine zone, if you added one
   - sensor.coruna_noroeste_mar_warning_level
   - sensor.coruna_noroeste_mar_upcoming_warning_level
-colorTheme: meteoalarm
+providerColors: true
 ```
 
 The [MeteoGal](https://github.com/iago-veiga/ha-meteogal) custom integration, 2027.1.0

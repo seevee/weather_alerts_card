@@ -21,8 +21,7 @@ const WARNINGS_URL = 'https://www.meteogalicia.gal/web/predicion/avisos/1';
 /** The key `action-details.ts` lays a sensor's fetched list under. */
 export const METEOGAL_WARNINGS_KEY = 'meteogal_warnings';
 
-// MeteoGalicia's levels are Meteoalerta's (AEMET), the same yellow, orange and
-// red as MeteoAlarm.
+// MeteoGalicia's three warning levels.
 const LEVELS: Record<string, { severity: AlertSeverity; label: string }> = {
   yellow: { severity: 'moderate', label: 'Yellow' },
   orange: { severity: 'severe', label: 'Orange' },
@@ -38,8 +37,7 @@ const LEVEL_COLORS: Record<string, string> = {
 };
 
 // `type` slug → an English name, used for the icon lookup and as the event name
-// when the record has no `event` (MeteoGal before it sent one, or a type the
-// bulletin no longer carries).
+// when the record has no `event` (a type the bulletin no longer carries).
 const TYPES: Record<string, { name: string; icon: string }> = {
   high_temperature: { name: 'High temperature', icon: 'heat' },
   low_temperature: { name: 'Low temperature', icon: 'cold' },
