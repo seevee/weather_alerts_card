@@ -362,6 +362,138 @@ describe('my-location marker', () => {
   });
 });
 
+// BoM has no geometry, but bureau_of_meteorology's enrichment carries BoM's
+// own map of the warned area. It takes the mini-map's frame.
+describe('an issuer map picture (BoM)', () => {
+  const bomWarning = (images?: unknown) => ({
+    state: '1',
+    attributes: {
+      attribution: 'Data provided by the Australian Bureau of Meteorology',
+      warnings: [{
+        id: 'IDN21037',
+        title: 'Severe Weather Warning',
+        type: 'severe_weather_warning',
+        sub_title: 'South Coast',
+        severity_code: ['STD'],
+        phase: 'alert',
+        issue_datetime_utc: new Date(Date.now() - HOUR).toISOString(),
+        issue_time: new Date(Date.now() - HOUR).toISOString(),
+        expiry_time: new Date(Date.now() + 3 * HOUR).toISOString(),
+        ...(images === undefined ? {} : { images }),
+      }],
+    },
+  });
+  const bomConfig = (extra: Partial<WeatherAlertsCardConfig> = {}): WeatherAlertsCardConfig => ({
+    type: 'custom:weather-alerts-card',
+    entity: 'sensor.sydney_warnings',
+    expandDetails: true,
+    showGeometry: true,
+    ...extra,
+  });
+
+  const REMOTE = 'https://api.bom.gov.au/apikey/v1/products/IDN21063';
+  const LOCAL = '/media/local/bureau_of_meteorology/abc/def.png';
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  const updated = async (card: CardInternals): Promise<void> => {
+    await settle();
+    await (card as unknown as { updateComplete: Promise<void> }).updateComplete;
+  };
+  // A hass whose connection answers auth/sign_path through `sign`.
+  function withConnection(hass: HomeAssistant, sign: (path: string) => Promise<unknown>): { hass: HomeAssistant; asked: Record<string, unknown>[] } {
+    const asked: Record<string, unknown>[] = [];
+    const connection = {
+      sendMessagePromise: (m: Record<string, unknown>) => {
+        if (m['type'] !== 'auth/sign_path') return Promise.reject(new Error('unexpected'));
+        asked.push(m);
+        return sign(String(m['path']));
+      },
+    };
+    return { hass: { ...hass, connection } as unknown as HomeAssistant, asked };
+  }
+
+  it('shows the picture in the map frame, linked to itself', async () => {
+    const { card, cleanup } = await mountCard(bomConfig(), makeHass({ 'sensor.sydney_warnings': bomWarning([{ url: REMOTE }]) }));
+    const frame = q(card, 'a.alert-geometry-map.image') as HTMLAnchorElement | null;
+    expect(frame).not.toBeNull();
+    expect(frame!.getAttribute('href')).toBe(REMOTE);
+    expect(frame!.target).toBe('_blank');
+    const img = frame!.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe(REMOTE);
+    expect(img.alt).toBe('South Coast');
+    expect(q(card, 'svg.alert-geometry')).toBeNull();
+    cleanup();
+  });
+
+  it('shows nothing without showGeometry, or without a picture', async () => {
+    const off = await mountCard(bomConfig({ showGeometry: false }), makeHass({ 'sensor.sydney_warnings': bomWarning([{ url: REMOTE }]) }));
+    expect(q(off.card, '.alert-geometry-map')).toBeNull();
+    off.cleanup();
+    const bare = await mountCard(bomConfig(), makeHass({ 'sensor.sydney_warnings': bomWarning() }));
+    expect(q(bare.card, '.alert-geometry-map')).toBeNull();
+    bare.cleanup();
+  });
+
+  it('drops the frame when the picture fails to load, and restores it on a load', async () => {
+    const { card, cleanup } = await mountCard(bomConfig(), makeHass({ 'sensor.sydney_warnings': bomWarning([{ url: REMOTE }]) }));
+    const frame = q(card, 'a.alert-geometry-map.image') as HTMLElement;
+    const img = frame.querySelector('img')!;
+    img.dispatchEvent(new Event('error'));
+    expect(frame.hidden).toBe(true);
+    expect(getComputedStyle(frame).display).toBe('none');
+    img.dispatchEvent(new Event('load'));
+    expect(frame.hidden).toBe(false);
+    cleanup();
+  });
+
+  // The integration's cached copy lives under /media, which a plain <img>
+  // cannot load: Home Assistant answers 401 without a signature.
+  it('signs a picture Home Assistant serves before showing it', async () => {
+    const signed = `${LOCAL}?authSig=abc`;
+    const { hass, asked } = withConnection(
+      makeHass({ 'sensor.sydney_warnings': bomWarning([{ url: REMOTE, local_url: LOCAL }]) }),
+      () => Promise.resolve({ path: signed }),
+    );
+    const { card, cleanup } = await mountCard(bomConfig(), hass);
+    // Asked from updated(), so the first render has no picture yet.
+    expect(asked).toEqual([{ type: 'auth/sign_path', path: LOCAL, expires: 24 * 60 * 60 }]);
+    await updated(card);
+    expect(q(card, 'a.alert-geometry-map.image img')?.getAttribute('src')).toBe(signed);
+    // Signed once, however often the card updates.
+    card.hass = { ...hass };
+    await updated(card);
+    expect(asked).toHaveLength(1);
+    cleanup();
+  });
+
+  it('shows no picture while a path is unsigned, and does not ask again at once', async () => {
+    const { hass, asked } = withConnection(
+      makeHass({ 'sensor.sydney_warnings': bomWarning([{ local_url: LOCAL }]) }),
+      () => Promise.reject(new Error('unknown command')),
+    );
+    const { card, cleanup } = await mountCard(bomConfig(), hass);
+    await updated(card);
+    card.hass = { ...hass };
+    await updated(card);
+    expect(q(card, '.alert-geometry-map')).toBeNull();
+    expect(asked).toHaveLength(1);
+    cleanup();
+  });
+
+  it('signs nothing without showGeometry or without a connection', async () => {
+    const { hass, asked } = withConnection(
+      makeHass({ 'sensor.sydney_warnings': bomWarning([{ local_url: LOCAL }]) }),
+      () => Promise.resolve({ path: LOCAL }),
+    );
+    const off = await mountCard(bomConfig({ showGeometry: false }), hass);
+    await updated(off.card);
+    expect(asked).toHaveLength(0);
+    off.cleanup();
+    const noConn = await mountCard(bomConfig(), makeHass({ 'sensor.sydney_warnings': bomWarning([{ local_url: LOCAL }]) }));
+    expect(q(noConn.card, '.alert-geometry-map')).toBeNull();
+    noConn.cleanup();
+  });
+});
+
 describe('polygon providers (cap_alerts) are unchanged', () => {
   it('renders the bbox frame with no incident marker and no point class', async () => {
     const { card, cleanup } = await mountCard(capConfig(), makeHass({ 'sensor.cap_alert_abc': capAlert() }));

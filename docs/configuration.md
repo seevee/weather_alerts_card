@@ -301,7 +301,8 @@ The grid's area row collapses a list of more than four names to the first one pl
 | bbox only | INMET, CAP Alerts with polygon unavailable | the bounding-box frame |
 | point only | NSW RFS, CAP Alerts with a marker and no polygon (the Australian state feeds) | a severity-colored marker at the incident inside a ~20 km frame — town scale on the `map` style |
 | polygon + point | CAP Alerts (an Australian fire with a fire-ground polygon and a location marker) | the polygon in its own frame; the marker still drives `maxDistanceKm` and the distance row |
-| nothing | NWS, BoM, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA, PirateWeather, MSN Weather, GeoSphere, MeteoGalicia | no mini-map |
+| a map picture | BoM through bureau_of_meteorology 2.2+ with warning enrichment on | BoM's own map of the warned area in the mini-map's frame, linked to the full-size picture. Your browser loads it from `api.bom.gov.au`, or from Home Assistant's own media folder when the integration's image cache is on |
+| nothing | NWS, BoM without enrichment, DWD, MeteoAlarm, MeteoSwiss, ECCC, NINA, PirateWeather, MSN Weather, GeoSphere, MeteoGalicia | no mini-map |
 
 A polygon can be a single storm-based shape, as above, or a few hundred rings. ECCC
 issues its watches per forecast region, so one alert arrives as a MultiPolygon of every

@@ -262,6 +262,7 @@ export interface WeatherAlert {
   severityBadgeLabel?: string | undefined; // Optional override for the severity badge text (rendered raw, e.g. ECCC's `impact` field "High"/"Élevée"). Falls back to localized tier when absent.
   bbox?: [number, number, number, number]; // [minlon, minlat, maxlon, maxlat] (lon-first); synchronous from cap_alerts and INMET attributes. Drives the geometry mini-map frame.
   geometryRef?: string;    // Opaque handle for the out-of-band cap_alerts geometry fetch (full polygon). Empty/absent when unavailable.
+  mapImage?: string;       // The issuer's own picture of the affected area, as an image URL: https, or a same-origin path (BoM's warning-area PNG through bureau_of_meteorology's enrichment). The mini-map slot shows it when the alert has no bbox or point to draw
   point?: [number, number]; // [lon, lat] (lon-first, same convention as bbox) — where the incident IS, for point-incident providers; absent for area warnings. Never the centre of an affected area. Consumed by the maxDistanceKm filter, the detail panel's distance row, and the geometry mini-map's incident marker (which synthesizes its own framing box when `bbox` is absent — an adapter must NOT fake a bbox from a point).
 }
 
@@ -335,18 +336,27 @@ export interface BomWarning {
   state: string;            // Australian state code, e.g. "NSW" (new API: area_state_code)
   // New API only.
   sub_title?: string;       // the area in words: "Queensland", "at Willara Crossing and Wanaaring"
-  severity_code?: string[]; // bureau_of_meteorology only: BoM's codes at this location, e.g. ["EXT", "SEV"]
+  severity_code?: string[]; // BoM's codes at this location, e.g. ["EXT", "SEV"] (bureau_of_meteorology; ha_bom_australia 2.2.1+ as `severity`)
   // Old API only.
   area_id?: string;         // e.g. "NSW_FL049", the zone the `zones` filter matches
   short_title: string;      // abbreviated title
   warning_group_type: string; // "major" or "minor"
-  // Text fields neither integration sends (BoM's warnings list has none),
-  // read when a sensor carries them, e.g. one parsed from BoM's product XML
-  // (#446).
+  // Text fields. BoM's warnings list has none. bureau_of_meteorology 2.1+
+  // fills them from the detail record when its warning enrichment option is
+  // on (summary, weather_situation, details, validity_period and next_issue
+  // into `description`, safety_advice into `instructions`); a sensor parsed
+  // from BoM's product XML (#446) can send them under these names.
   area_name?: string;       // the area_id's display name, e.g. "Metropolitan"
   description?: string;
   advice?: string;          // BoM's safety advice, the instruction slot
   instructions?: string;    // fallback for `advice`
+  // bureau_of_meteorology 2.2+ with enrichment on: BoM's warning-area map,
+  // the first of the warning's `images` (its cached copy when the integration
+  // keeps one).
+  map_image?: string;
+  icon?: string;            // bureau_of_meteorology 2.1+: its MDI icon for the kind (never its generic "mdi:alert")
+  warning_url?: string;     // bureau_of_meteorology 2.1+: the warning's bom.gov.au page, for the kinds it has checked
+  type_code?: string;       // BoM's product type code, "WHW": sent by ha_bom_australia 2.2.1+, else worked back from `type`
   // Not a feed field: the second paragraph of a marked-up title, which is
   // BoM's phenomena line ("for DAMAGING WINDS and LARGE HAILSTONES").
   headline?: string;
