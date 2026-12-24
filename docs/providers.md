@@ -329,8 +329,10 @@ recommendations. List both sensors to see both. The two count sensors hold nothi
 card reads.
 
 The card asks when the warning a sensor shows changes, and every 15 minutes while it
-stands. A second warning that arrives behind an unchanged first one therefore appears
-within 15 minutes, not at once. If the call fails, the sensor shows as an unavailable
+stands. When one of a location's two sensors changes, the card asks the other again too,
+so a warning that moves from advance to active behind a higher one stays on the card. A
+second warning that arrives behind an unchanged first one, with neither sensor changing,
+appears within 15 minutes, not at once. If the call fails, the sensor shows as an unavailable
 source and the card tries again after five minutes. That is also what you see on a Home
 Assistant older than 2026.12, which has the sensors and no action. The
 [GeoSphere Austria recipe](./recipes/geosphere-austria) covers those installs.
@@ -370,9 +372,10 @@ and the upcoming sensor every warning still ahead. List both to see both. A sens
 nothing the card reads.
 
 The card asks when the warning a sensor shows changes, and every 15 minutes while it
-stands. A second warning that arrives behind an unchanged first one therefore appears
-within 15 minutes, not at once, and so does one that moves from upcoming to in force
-while the current sensor keeps showing a higher warning. If the first call fails, the
+stands. When one of a location's two sensors changes, the card asks the other again too,
+so a warning that moves from upcoming to in force behind a higher one stays on the card.
+A second warning that arrives behind an unchanged first one, with neither sensor
+changing, appears within 15 minutes, not at once. If the first call fails, the
 sensor shows as an unavailable source; if a later one fails, the card keeps the warnings
 it had. Either way it tries again after five minutes.
 
