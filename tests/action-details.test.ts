@@ -44,6 +44,13 @@ function makeHass(entity: HassEntity, send?: Send, platform = 'nina'): HomeAssis
   } as unknown as HomeAssistant;
 }
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+// Puts the listed entities (default: all of them) on one device in the registry.
+function onDevice(hass: HomeAssistant, deviceId: string, entityIds = Object.keys(hass.entities ?? {})): void {
+  for (const id of entityIds) {
+    const entry = hass.entities?.[id];
+    if (entry) entry.device_id = deviceId;
+  }
+}
 // Whether the slot's current warning has its details in hand.
 const answered = (): boolean => 'headline' in actionAttributes(SLOT, stripped());
 
@@ -477,6 +484,82 @@ describe('action details: core GeoSphere Austria', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // #503: an advance warning that starts behind a higher one leaves the advance
+  // sensor and changes nothing on the active one.
+  describe('a change on one sensor of a location', () => {
+    const SNOW = record(5001, 'snow', 'orange');
+    const STORM = record(5003, 'storm', 'yellow');
+    const activeIds = (states: Record<string, HassEntity>): (string | undefined)[] =>
+      new GeoSphereAdapter().parseAlerts(actionAttributes(ACTIVE, states[ACTIVE])).map(a => a.id.split('_')[1]);
+    async function standing(): Promise<{ hass: HomeAssistant; send: ReturnType<typeof makeGeoSphere>['send']; states: Record<string, HassEntity>; lists: Record<string, unknown[]> }> {
+      const states: Record<string, HassEntity> = { [ACTIVE]: showing(5001), [ADVANCE]: showing(5003, 'storm', 'yellow') };
+      const lists: Record<string, unknown[]> = { active_warnings: [SNOW], advance_warnings: [STORM] };
+      const { hass, send } = makeGeoSphere(states, () => Promise.resolve({ response: { ...lists } }));
+      requestActionDetails(hass, [ACTIVE, ADVANCE]);
+      await settle();
+      await settle();
+      expect(calls(send, 'call_service')).toHaveLength(1);
+      return { hass, send, states, lists };
+    }
+
+    it('asks the active sensor again when the advance one empties', async () => {
+      const { hass, send, states, lists } = await standing();
+      onDevice(hass, 'wien');
+      states[ADVANCE] = empty();
+      lists['active_warnings'] = [SNOW, STORM];
+      lists['advance_warnings'] = [];
+
+      requestActionDetails(hass, [ACTIVE, ADVANCE]);
+      // The old answer serves until the new one lands.
+      expect(activeIds(states)).toEqual(['5001']);
+      await settle();
+      await settle();
+      expect(calls(send, 'call_service')).toHaveLength(2);
+      expect(activeIds(states)).toEqual(['5001', '5003']);
+
+      requestActionDetails(hass, [ACTIVE, ADVANCE]); // once, not on every update
+      expect(calls(send, 'call_service')).toHaveLength(2);
+    });
+
+    it('asks the active sensor again when the advance one shows another warning', async () => {
+      const { hass, send, states, lists } = await standing();
+      onDevice(hass, 'wien');
+      states[ADVANCE] = showing(5004, 'rain', 'yellow');
+      lists['active_warnings'] = [SNOW, STORM];
+      lists['advance_warnings'] = [record(5004, 'rain', 'yellow')];
+
+      requestActionDetails(hass, [ADVANCE, ACTIVE]);
+      await settle();
+      await settle();
+      // One call covers both sensors of the entry.
+      expect(calls(send, 'call_service')).toHaveLength(2);
+      expect(activeIds(states)).toEqual(['5001', '5003']);
+
+      requestActionDetails(hass, [ADVANCE, ACTIVE]);
+      expect(calls(send, 'call_service')).toHaveLength(2);
+    });
+
+    it('leaves a sensor of another device alone', async () => {
+      const { hass, send, states } = await standing();
+      onDevice(hass, 'wien', [ADVANCE]);
+      onDevice(hass, 'graz', [ACTIVE]);
+      states[ADVANCE] = empty();
+
+      requestActionDetails(hass, [ACTIVE, ADVANCE]);
+      await settle();
+      expect(calls(send, 'call_service')).toHaveLength(1);
+    });
+
+    it('asks nothing more without a device in the registry', async () => {
+      const { hass, send, states } = await standing();
+      states[ADVANCE] = empty();
+
+      requestActionDetails(hass, [ACTIVE, ADVANCE]);
+      await settle();
+      expect(calls(send, 'call_service')).toHaveLength(1);
+    });
+  });
+
   // Home Assistant before 2026.12 has the sensors and no action, and the
   // action raises while the integration's last poll stands failed.
   it('leaves the sensor without a list when the action fails', async () => {
@@ -591,6 +674,44 @@ describe('action details: MeteoGal', () => {
     await answer(hass, [NOW, NEXT]);
     expect(ids(NOW, states)).toEqual(['meteogal_1']);
     expect(ids(NEXT, states)).toEqual(['meteogal_3']);
+  });
+
+  // #503: the upcoming warning starts while a higher one is in force. Only the
+  // upcoming sensor changes, and the warning must not fall off both lists.
+  it('asks the current sensor again when the upcoming one empties', async () => {
+    const states: Record<string, HassEntity> = { [NOW]: showing(1), [NEXT]: showing(3, AHEAD) };
+    let warnings = [GUST_NOW, GUST_LATER];
+    const { hass, send } = makeMeteoGal(states, m => all(...warnings)(m));
+    onDevice(hass, 'a_coruna');
+    await answer(hass, [NOW, NEXT]);
+    expect(ids(NOW, states)).toEqual(['meteogal_1']);
+
+    states[NEXT] = empty();
+    warnings = [GUST_NOW, { ...GUST_LATER, active: true }];
+    await answer(hass, [NOW, NEXT]);
+    expect(calls(send, 'call_service').map(target)).toEqual([NOW, NEXT, NOW]);
+    expect(ids(NOW, states)).toEqual(['meteogal_1', 'meteogal_3']);
+    expect(ids(NEXT, states)).toEqual([]);
+  });
+
+  it('asks the sibling once when the changed sensor\'s own call fails', async () => {
+    const states: Record<string, HassEntity> = { [NOW]: showing(1), [NEXT]: showing(3, AHEAD) };
+    let nextFails = false;
+    const { hass, send } = makeMeteoGal(states, m => (nextFails && target(m) === NEXT
+      ? Promise.reject(new Error('boom'))
+      : all(GUST_NOW, GUST_LATER)(m)));
+    onDevice(hass, 'a_coruna');
+    await answer(hass, [NOW, NEXT]);
+
+    states[NEXT] = showing(4, AHEAD);
+    nextFails = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await answer(hass, [NOW, NEXT]);
+    await answer(hass, [NOW, NEXT]);
+    await answer(hass, [NOW, NEXT]);
+    warn.mockRestore();
+    // One more call each, however many updates follow.
+    expect(calls(send, 'call_service').map(target)).toEqual([NOW, NEXT, NEXT, NOW]);
   });
 
   it('leaves out a sensor the registry cannot place', async () => {

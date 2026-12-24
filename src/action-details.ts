@@ -33,8 +33,9 @@ import { METEOGAL_WARNINGS_KEY, meteogalWarningKey } from './adapters/meteogal';
 //   - `requestActionDetails` is the only thing that fetches. Call it from
 //     `updated()`, never from render (render purity).
 //   - An entity is asked once per alert set, then again every
-//     ACTION_REFRESH_MS while that set stands. A failure is retried after
-//     ACTION_RETRY_MS, never on the next state push.
+//     ACTION_REFRESH_MS while that set stands, and when another sensor of its
+//     device changes (#503). A failure is retried after ACTION_RETRY_MS,
+//     never on the next state push.
 
 /** How long a failed call stands before the slot is asked again. */
 export const ACTION_RETRY_MS = 5 * 60 * 1000;
@@ -163,31 +164,58 @@ function notify(): void {
  * Fetch details for every listed entity that needs them and is not already
  * answered, in flight, or inside its retry window. One fetch per source covers
  * all of that source's entities.
+ *
+ * The sensors of one device answer for each other (#503). A location's level
+ * sensors each show one warning, and a warning can move between their lists
+ * while only one of them changes: an upcoming warning that starts behind a
+ * higher one leaves the upcoming sensor and changes nothing on the current
+ * one. So when a sensor's alerts change or empty, the listed sensors on its
+ * device are asked again too, whatever the age of their answers.
  */
 export function requestActionDetails(hass: HomeAssistant, entityIds: Iterable<string>, now = Date.now()): void {
+  const ids = [...entityIds];
   const wanted = new Map<ActionSource, { entityId: string; key: string }[]>();
-  for (const entityId of entityIds) {
+  const asked = new Set<string>();
+  const stirred = new Set<string>();
+  const deviceOf = (entityId: string): string | null => hass.entities?.[entityId]?.device_id ?? null;
+  const stir = (entityId: string): void => {
+    const deviceId = deviceOf(entityId);
+    if (deviceId !== null) stirred.add(deviceId);
+  };
+
+  const consider = (entityId: string, sibling: boolean): void => {
     const entity = hass.states[entityId];
     const found = entity ? sourceFor(entity) : null;
     if (found === null) {
       // The entity emptied or moved on: its answer is for alerts that are gone.
-      cache.delete(entityId);
+      if (cache.delete(entityId)) stir(entityId);
       failures.delete(entityId);
-      continue;
+      return;
     }
     const { source, key } = found;
-    if (inFlight.get(entityId) === key) continue;
+    if (inFlight.get(entityId) === key) return;
     const entry = cache.get(entityId);
-    if (entry?.key === key && now - entry.at < ACTION_REFRESH_MS) continue;
+    if (!sibling && entry?.key === key && now - entry.at < ACTION_REFRESH_MS) return;
     const failure = failures.get(entityId);
-    if (failure?.key === key && now - failure.at < ACTION_RETRY_MS) continue;
+    if (failure?.key === key && now - failure.at < ACTION_RETRY_MS) return;
     // A shape can match another integration's entity, and an action rejects
     // the whole call over one foreign entity.
     const platform = hass.entities?.[entityId]?.platform;
-    if (platform !== undefined && platform !== source.platform) continue;
+    if (platform !== undefined && platform !== source.platform) return;
+    // Only a sensor that is asked now stirs its device. One whose new alerts
+    // are in flight or failed has stirred it already, and doing it on every
+    // update would ask the siblings on every update.
+    if (entry && entry.key !== key) stir(entityId);
+    asked.add(entityId);
     const group = wanted.get(source);
     if (group) group.push({ entityId, key });
     else wanted.set(source, [{ entityId, key }]);
+  };
+
+  for (const entityId of ids) consider(entityId, false);
+  for (const entityId of ids) {
+    const deviceId = deviceOf(entityId);
+    if (deviceId !== null && stirred.has(deviceId) && !asked.has(entityId)) consider(entityId, true);
   }
 
   for (const [source, group] of wanted) {
