@@ -91,6 +91,9 @@ import {
   LonLat,
   DEFAULT_TILE_ATTRIBUTION,
   MAP_TILES_TOKEN_REFRESH_MS,
+  MAP_IMAGE_SIGN_S,
+  MAP_IMAGE_RESIGN_MS,
+  MAP_IMAGE_RETRY_MS,
   GeoJsonGeometry,
 } from './geometry';
 import { handleTapAction, hasTapAction } from './actions';
@@ -337,6 +340,15 @@ export class WeatherAlertsCard extends LitElement {
   private _mapTilesTimer: ReturnType<typeof setInterval> | null = null;
   private _onMapTilesReady = () => this._refreshMapTilesToken();
 
+  // Signed addresses for issuer map pictures Home Assistant serves itself
+  // (WeatherAlert.mapImage as a path: bureau_of_meteorology's image cache
+  // lives under /media, which answers 401 to a plain <img>). Keyed by path;
+  // `auth/sign_path` is asked from updated(), never from render. Held in state
+  // so the picture appears when the answer lands.
+  @state() private _signedImages: Map<string, { url: string; at: number }> = new Map();
+  private _signInFlight = new Set<string>();
+  private _signFailures = new Map<string, number>();
+
   // The card clock (#393). Time-driven change (countdowns, progress bars, the
   // timeline marker, phase flips, hideExpired removal) used to ride on hass
   // pushes, so a quiet house froze them: "expires in 12m" stayed put and an
@@ -472,6 +484,7 @@ export class WeatherAlertsCard extends LitElement {
     if (this.isConnected) {
       this._maybeFetchGeometry();
       this._maybeFetchActionDetails();
+      this._maybeSignMapImages();
     }
     this._armClock();
     this._maybeObserveTimelineLane();
@@ -579,6 +592,40 @@ export class WeatherAlertsCard extends LitElement {
       }
     }
     requestActionDetails(this.hass, ids);
+  }
+
+  // Map pictures served by Home Assistant need a signed address (see
+  // _signedImages). Opt-in like every other geometry fetch: nothing is asked
+  // without showGeometry, or for a picture on the issuer's own server. A
+  // signature lasts a day and is renewed at half that, so a card left open
+  // never holds a dead one; a refusal is not asked again for five minutes.
+  private _maybeSignMapImages(): void {
+    if (this._config?.showGeometry !== true) return;
+    const conn = this.hass?.connection;
+    if (!conn) return;
+    const now = Date.now();
+    const paths = new Set<string>();
+    for (const alert of this._alerts) {
+      if (alert.mapImage?.startsWith('/')) paths.add(alert.mapImage);
+    }
+    if ([...this._signedImages.keys()].some(path => !paths.has(path))) {
+      this._signedImages = new Map([...this._signedImages].filter(([path]) => paths.has(path)));
+    }
+    for (const path of paths) {
+      const signed = this._signedImages.get(path);
+      if (signed && now - signed.at < MAP_IMAGE_RESIGN_MS) continue;
+      if (this._signInFlight.has(path)) continue;
+      if (now - (this._signFailures.get(path) ?? -Infinity) < MAP_IMAGE_RETRY_MS) continue;
+      this._signInFlight.add(path);
+      conn.sendMessagePromise<{ path?: unknown }>({ type: 'auth/sign_path', path, expires: MAP_IMAGE_SIGN_S })
+        .then((result) => {
+          if (typeof result?.path !== 'string') throw new Error('no signed path');
+          this._signFailures.delete(path);
+          this._signedImages = new Map(this._signedImages).set(path, { url: result.path, at: Date.now() });
+        })
+        .catch(() => { this._signFailures.set(path, Date.now()); })
+        .finally(() => { this._signInFlight.delete(path); });
+    }
   }
 
   // Basemap token lifecycle (#259). Gated on the map style with no user tile
@@ -2412,7 +2459,11 @@ export class WeatherAlertsCard extends LitElement {
   private _renderGeometry(alert: WeatherAlert): TemplateResult | typeof nothing {
     if (this._config?.showGeometry !== true) return nothing;
     const { bbox, point, referencePoint } = this._geometryPoints(alert);
-    if (!bbox) return nothing;
+    if (!bbox) {
+      // A path is served by Home Assistant and shown once its address is signed.
+      const src = alert.mapImage?.startsWith('/') ? this._signedImages.get(alert.mapImage)?.url : alert.mapImage;
+      return src ? this._renderGeometryImage(alert, src) : nothing;
+    }
     const geometry = alert.geometryRef ? this._geometryCache.get(alert.geometryRef) : undefined;
     if (this._config?.geometryStyle === 'map') {
       // Default basemap needs the proxy token. Until it arrives — or for good
@@ -2436,6 +2487,28 @@ export class WeatherAlertsCard extends LitElement {
         ${this._renderGeometryShape(alert, viewBox, shapePath, false)}
         ${this._renderGeometryMarkers(marker, referenceMarker, false)}
       </svg>
+    `;
+  }
+
+  // An alert with no geometry of its own, but a map its issuer drew (BoM's
+  // warning-area PNG). It takes the mini-map's place and its frame. The
+  // picture carries place names too small to read at this size, so it links
+  // to itself. The browser loads it from the issuer unless the integration
+  // serves a cached copy; like the tile basemap, that only happens under
+  // showGeometry. An image that fails to load takes its frame with it, and a
+  // later address that does load brings the frame back.
+  private _renderGeometryImage(alert: WeatherAlert, src: string): TemplateResult {
+    return html`
+      <a class="alert-geometry-map image" href=${src} target="_blank" rel="noopener noreferrer">
+        <img
+          src=${src}
+          alt=${this._geometryLabel(alert, false)}
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          @error=${(e: Event) => { ((e.currentTarget as HTMLElement).parentElement as HTMLElement).hidden = true; }}
+          @load=${(e: Event) => { ((e.currentTarget as HTMLElement).parentElement as HTMLElement).hidden = false; }}
+        />
+      </a>
     `;
   }
 

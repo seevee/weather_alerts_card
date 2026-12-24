@@ -828,6 +828,19 @@ export const cardStyles = css`
     overflow: hidden;
     border: 1px solid var(--divider-color);
   }
+  /* An issuer's own map picture in the same frame. Its height follows the
+     picture: BoM's are square to portrait, with a legend a crop would cut. */
+  .alert-geometry-map.image {
+    max-height: none;
+  }
+  .alert-geometry-map.image[hidden] {
+    display: none;
+  }
+  .alert-geometry-map.image img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
   .alert-geometry.map {
     display: block;
     width: 100%;

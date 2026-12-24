@@ -308,6 +308,13 @@ export const DEFAULT_TILE_ATTRIBUTION = '© OpenStreetMap contributors';
 // tokens live, so a refresh that runs late still lands on a valid token.
 export const MAP_TILES_TOKEN_REFRESH_MS = 20 * 60 * 1000;
 
+// An issuer map picture served by Home Assistant itself is loaded through a
+// signed address (`auth/sign_path`). Signed for a day and renewed at half
+// that; a refused signature waits five minutes.
+export const MAP_IMAGE_SIGN_S = 24 * 60 * 60;
+export const MAP_IMAGE_RESIGN_MS = 12 * 60 * 60 * 1000;
+export const MAP_IMAGE_RETRY_MS = 5 * 60 * 1000;
+
 /**
  * Slippy template for HA's raster proxy. `hassUrl` is `hass.auth.data.hassUrl`
  * (absolute, so Cast and other off-origin embeds resolve to the instance, not

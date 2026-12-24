@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BomAdapter } from '../../src/adapters/bom';
+import { reflowAlertText } from '../../src/utils';
 import type { BomWarning } from '../../src/types';
 import type { Overrides } from '../types';
 
@@ -329,6 +330,232 @@ describe('BomAdapter on a bureau_of_meteorology 2.0 sensor', () => {
     }))[0];
     expect(a.description).toBe('<p>Storms near A &amp; B.</p>');
     expect(a.instruction).toBe('<ul><li>Move <b>indoors</b>.</li></ul>');
+  });
+});
+
+// bureau_of_meteorology 2.1+ cleans the titles to one plain line, sets
+// short_title to the kind's generic name, and with its "warning enrichment"
+// option on adds BoM's text from the detail record. The records are 2.3.1's
+// own mapper and parser run over BoM's live list (2026-12-24), text shortened.
+describe('BomAdapter on a bureau_of_meteorology 2.1+ sensor', () => {
+  const adapter = new BomAdapter();
+  const SEVERE_WEATHER = {
+    id: 'IDN21037',
+    issue_datetime_utc: '2026-12-24T20:30:42Z',
+    expires_datetime_utc: '2026-12-25T02:00:00Z',
+    title: 'Severe Weather Warning for DAMAGING WINDS and HEAVY RAINFALL',
+    sub_title: 'South Coast and parts of Mid North Coast, Hunter and Illawarra Forecast Districts.',
+    area_summary: ['Hunter', 'South Coast and parts of Mid North Coast', 'Illawarra'],
+    phenomena_summary: 'for DAMAGING WINDS and HEAVY RAINFALL',
+    severity_code: ['STD'],
+    issue_type: 'Alert',
+    type: 'severe_weather_warning',
+    area_state_code: 'NSW',
+    icon: 'mdi:weather-cloudy-alert',
+    short_title: 'Severe Weather Warning',
+    issue_time: '2026-12-24T20:30:42Z',
+    expiry_time: '2026-12-25T02:00:00Z',
+    phase: 'alert',
+  };
+  const ENRICHMENT = {
+    enrichment_status: 'complete',
+    summary: 'DAMAGING SOUTHERLY WINDS averaging 60 to 70 km/h are possible from early Friday morning.',
+    weather_situation: 'Weather Situation: A coastal low pressure system is forecast to develop over central coastal waters.',
+    details: 'Mid North Coast, Hunter, Metropolitan, Illawarra and South Coast',
+    safety_advice: 'The State Emergency Service advises that people should:\n* Park your car under secure cover.\n* Keep at least 8 metres away from fallen power lines.',
+    validity_period: 'Valid for Friday 25 December 2026',
+    next_issue: 'The next Severe Weather Warning will be issued by 11:00 am AEDT Friday.',
+    reference_links: ['https://esa.act.gov.au'],
+  };
+  const FLOOD = {
+    id: 'IDQ20795',
+    issue_datetime_utc: '2026-12-24T02:27:59Z',
+    expires_datetime_utc: '2026-12-25T05:27:59Z',
+    title: 'Final Flood Warning for the Maroochy and Noosa Rivers',
+    severity_code: ['BLWMIN'],
+    issue_type: 'Update',
+    type: 'flood_warning',
+    area_state_code: 'QLD',
+    icon: 'mdi:home-flood',
+    short_title: 'Flood Warning',
+    issue_time: '2026-12-24T02:27:59Z',
+    expiry_time: '2026-12-25T05:27:59Z',
+    phase: 'update',
+  };
+  const parse = (...warnings: Record<string, unknown>[]) => adapter.parseAlerts({
+    warnings,
+    attribution: 'Data provided by the Australian Bureau of Meteorology',
+  });
+
+  it('splits the phenomena off a title that arrives as one line', () => {
+    expect(adapter.canHandle({ warnings: [SEVERE_WEATHER] })).toBe(true);
+    const [a] = parse(SEVERE_WEATHER);
+    expect(a.event).toBe('Severe Weather Warning');
+    expect(a.headline).toBe('for DAMAGING WINDS and HEAVY RAINFALL');
+    expect(a.url).toBe('https://www.bom.gov.au/warning/severe-weather-warning/IDN21037');
+  });
+
+  it('splits on a phenomena summary sent without its "for", or as a list', () => {
+    const [bare] = parse({ ...SEVERE_WEATHER, phenomena_summary: 'DAMAGING WINDS and HEAVY RAINFALL' });
+    expect(bare).toMatchObject({ event: 'Severe Weather Warning', headline: 'for DAMAGING WINDS and HEAVY RAINFALL' });
+    const [listed] = parse({ ...SEVERE_WEATHER, phenomena_summary: ['for DAMAGING WINDS and HEAVY RAINFALL'] });
+    expect(listed.event).toBe('Severe Weather Warning');
+  });
+
+  it('keeps the title whole when the phenomena summary is not its ending', () => {
+    const [a] = parse({ ...SEVERE_WEATHER, phenomena_summary: 'for LARGE HAILSTONES' });
+    expect(a.event).toBe(SEVERE_WEATHER.title);
+    const [whole] = parse({ ...SEVERE_WEATHER, title: 'for DAMAGING WINDS', phenomena_summary: 'for DAMAGING WINDS' });
+    expect(whole.event).toBe('for DAMAGING WINDS');
+  });
+
+  it('does not show the generic kind as a headline under a fuller title', () => {
+    const [flood] = parse(FLOOD);
+    expect(flood.event).toBe('Final Flood Warning for the Maroochy and Noosa Rivers');
+    expect(flood.headline).toBe(flood.event);
+    // A kind the title does not name still says something.
+    const [gale] = parse({ ...FLOOD, id: 'IDY21000', title: 'FINAL GALE WARNING 1 FOR WESTERN AREA', type: 'ocean_wind_warning', short_title: 'Ocean Wind Warning' });
+    expect(gale.headline).toBe('Ocean Wind Warning');
+  });
+
+  it('has no text without the enrichment option', () => {
+    expect(parse(SEVERE_WEATHER)[0]).toMatchObject({ description: '', instruction: '' });
+  });
+
+  it('reads the enrichment text as description and instructions', () => {
+    const [a] = parse({ ...SEVERE_WEATHER, ...ENRICHMENT });
+    // BoM's own closing sentences (validity, next issue) end the text.
+    expect(a.description).toBe([ENRICHMENT.summary, ENRICHMENT.weather_situation, ENRICHMENT.details, ENRICHMENT.validity_period, ENRICHMENT.next_issue].join('\n\n'));
+    // List items get the bullet the card's reflow keeps apart.
+    expect(a.instruction).toBe('The State Emergency Service advises that people should:\n• Park your car under secure cover.\n• Keep at least 8 metres away from fallen power lines.');
+  });
+
+  it('keeps every line of the enrichment text apart through the card\'s reflow', () => {
+    const [a] = parse({
+      ...FLOOD,
+      summary: 'Flooding is no longer expected at Picnic Point.\nFlooding is no longer expected at Tewantin.',
+      safety_advice: 'People should:\n* Keep clear of creeks.\n* Stay vigilant.\nFor emergency help, ring the SES on 132 500.',
+    });
+    expect(reflowAlertText(a.description)).toBe('Flooding is no longer expected at Picnic Point.\n\nFlooding is no longer expected at Tewantin.');
+    expect(reflowAlertText(a.instruction)).toBe('People should:\n• Keep clear of creeks.\n• Stay vigilant.\n\nFor emergency help, ring the SES on 132 500.');
+  });
+
+  it('skips the enrichment sections a warning lacks', () => {
+    const [a] = parse({ ...FLOOD, enrichment_status: 'complete', safety_advice: 'Stay away from flooded drains.' });
+    expect(a).toMatchObject({ description: '', instruction: 'Stay away from flooded drains.' });
+    const [b] = parse({ ...FLOOD, weather_situation: 'Upstream floodwaters have passed.' });
+    expect(b.description).toBe('Upstream floodwaters have passed.');
+  });
+
+  it('prefers a sensor\'s own description and advice over the enrichment names', () => {
+    const [a] = parse({ ...SEVERE_WEATHER, ...ENRICHMENT, description: 'Own text.', advice: 'Own advice.' });
+    expect(a).toMatchObject({ description: 'Own text.', instruction: 'Own advice.' });
+  });
+
+  it('passes on the warning-area map, the cached copy first', () => {
+    const remote = { sequence: 1, url: 'https://api.bom.gov.au/apikey/v1/products/IDN21063', content_type: 'image/png' };
+    expect(parse({ ...SEVERE_WEATHER, images: [remote] })[0].mapImage).toBe(remote.url);
+    expect(parse({ ...SEVERE_WEATHER, images: [{ ...remote, local_url: '/api/bureau_of_meteorology/images/a.png', cache_status: 'cached' }] })[0].mapImage)
+      .toBe('/api/bureau_of_meteorology/images/a.png');
+    expect(parse(SEVERE_WEATHER)[0].mapImage).toBeUndefined();
+  });
+
+  it('refuses an image address that is not https or a same-origin path', () => {
+    for (const images of [
+      [{ url: 'http://api.bom.gov.au/x.png' }],
+      [{ url: 'javascript:alert(1)' }],
+      [{ url: 'data:image/png;base64,AAAA' }],
+      [{ local_url: '//evil.example/x.png' }],
+      [{ local_url: 'javascript:alert(1)' }],
+      ['https://api.bom.gov.au/x.png'],
+      'https://api.bom.gov.au/x.png',
+      [],
+    ]) {
+      expect(parse({ ...SEVERE_WEATHER, images })[0].mapImage).toBeUndefined();
+    }
+  });
+
+  it('sets BoM\'s type code as the event code, worked back from the kind', () => {
+    expect(parse(SEVERE_WEATHER)[0].eventCode).toBe('WSW');
+    expect(parse(FLOOD)[0].eventCode).toBe('WFL');
+    // A code the integration left unmapped, and one of the feed's aliases.
+    expect(parse({ ...FLOOD, type: 'WCH' })[0].eventCode).toBe('WCH');
+    expect(parse({ ...FLOOD, type: 'STW' })[0].eventCode).toBe('WST');
+    expect(parse({ ...FLOOD, type: 'final_flood_warning_for_the_paroo_river_nsw' })[0].eventCode).toBe('');
+  });
+
+  it('takes the integration\'s icon for the kind, but not its generic one', () => {
+    expect(parse(SEVERE_WEATHER)[0].providerIcon).toBe('mdi:weather-cloudy-alert');
+    expect(parse({ ...SEVERE_WEATHER, icon: 'mdi:alert' })[0].providerIcon).toBeUndefined();
+    expect(parse({ ...SEVERE_WEATHER, icon: 'https://example.com/x.png' })[0].providerIcon).toBeUndefined();
+  });
+
+  it('takes the integration\'s link to the warning page when it is on bom.gov.au', () => {
+    const url = 'https://www.bom.gov.au/warning/marine-wind-warning/IDN20400';
+    expect(parse({ ...FLOOD, warning_url: url })[0].url).toBe(url);
+    expect(parse({ ...FLOOD, warning_url: 'https://example.com/phish' })[0].url)
+      .toBe('https://www.bom.gov.au/warning/flood-warning/IDQ20795');
+  });
+
+  it('uses the area list only when there is no sub_title', () => {
+    expect(parse(SEVERE_WEATHER)[0].areaDesc).toBe(SEVERE_WEATHER.sub_title);
+    expect(parse({ ...FLOOD, area_summary: ['Maroochy River', 'Noosa River'] })[0].areaDesc).toBe('Maroochy River, Noosa River');
+    expect(parse(FLOOD)[0].areaDesc).toBe('QLD');
+  });
+
+  it('ranks a fire weather warning by its code', () => {
+    const [a] = parse({ ...FLOOD, id: 'IDW30000', title: 'Fire Weather Warning', type: 'fire_weather_warning', short_title: 'Fire Weather Warning', severity_code: ['EXT'] });
+    expect(a).toMatchObject({ severity: 'extreme', severityInferred: false });
+  });
+});
+
+// ha_bom_australia 2.2.1 maps BoM's type code to the kind's name, keeps the
+// code as type_code, sends the severity codes as `severity`, and collapses
+// them into warning_group_type (major, minor or null). Built from its
+// build_warnings() over a live list item.
+describe('BomAdapter on an ha_bom_australia 2.2.1 sensor', () => {
+  const adapter = new BomAdapter();
+  const attrs = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    warnings: [{
+      id: 'IDN21013',
+      title: 'Heatwave warning',
+      type: 'heatwave_warning',
+      type_code: 'WHW',
+      warning_group_type: 'major',
+      severity: ['SEV'],
+      phase: 'new',
+      issue_time: '2026-12-24T04:03:59Z',
+      expiry_time: '2026-12-25T10:03:59Z',
+      sub_title: 'New South Wales',
+      state: 'NSW',
+      ...over,
+    }],
+    attribution: 'Data provided by the Australian Bureau of Meteorology',
+  });
+
+  it('ranks a heatwave warning from the severity list', () => {
+    expect(adapter.canHandle(attrs())).toBe(true);
+    expect(adapter.parseAlerts(attrs())[0]).toMatchObject({ severity: 'severe', severityLabel: 'Severe', severityInferred: false });
+    expect(adapter.parseAlerts(attrs({ severity: ['EXT', 'SEV'] }))[0].severity).toBe('extreme');
+  });
+
+  it('is detected and ranked from the wording when the codes name no tier', () => {
+    const quiet = attrs({ title: 'Marine Wind Warning', type: 'marine_wind_warning', type_code: 'WMS', severity: ['STR'], warning_group_type: 'minor' });
+    expect(adapter.parseAlerts(quiet)[0]).toMatchObject({ severity: 'minor', severityInferred: true });
+    const none = attrs({ title: 'Initial Flood Watch for parts of Gippsland', type: 'flood_watch', type_code: 'WFT', severity: ['UNK'], warning_group_type: null });
+    expect(adapter.canHandle(none)).toBe(true);
+    expect(adapter.parseAlerts(none)[0].severity).toBe('minor');
+  });
+
+  it('sets type_code as the event code', () => {
+    expect(adapter.parseAlerts(attrs())[0].eventCode).toBe('WHW');
+    // A code it does not map: `type` is a slug of the marked-up title.
+    const coastal = attrs({ title: '<p>Coastal Hazard Warning</p> <p>for DAMAGING SURF</p>', type: 'p_coastal_hazard_warning_p_p_for_damaging_surf_p', type_code: 'WCH' });
+    expect(adapter.parseAlerts(coastal)[0]).toMatchObject({ eventCode: 'WCH', event: 'Coastal Hazard Warning' });
+  });
+
+  it('does not read a bare severity string as a code', () => {
+    expect(adapter.parseAlerts(attrs({ severity: 'SEV' }))[0].severityInferred).toBe(true);
   });
 });
 
