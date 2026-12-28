@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MeteoSwissAdapter } from '../../src/adapters/meteoswiss';
-import type { MeteoSwissWarning } from '../../src/types';
+import type { HomeAssistant, MeteoSwissWarning } from '../../src/types';
 
 function makeMeteoSwissWarning(overrides: Partial<MeteoSwissWarning> = {}): MeteoSwissWarning {
   return {
@@ -289,6 +289,54 @@ describe('MeteoSwissAdapter', () => {
     it('generates id with the meteoswiss prefix', () => {
       const alerts = adapter.parseAlerts(makeMeteoSwissAttributes([{}]));
       expect(alerts[0].id).toMatch(/^meteoswiss_/);
+    });
+
+    it('localizes slug warning_types and warning_levels via hass.localize while keeping language-neutral eventCode and iconHint', () => {
+      const translations: Record<string, string> = {
+        'component.swissweather.entity.sensor.warnings.state_attributes.warning_types.state.forest_fires': 'Waldbrandgefahr',
+        'component.swissweather.entity.sensor.warnings.state_attributes.warning_levels.state.significant_hazard': 'Erhebliche Gefahr',
+      };
+      const hass = {
+        states: {},
+        locale: { language: 'de', time_format: '24', date_format: 'DMY' },
+        localize: (key: string) => translations[key] ?? '',
+      } as HomeAssistant;
+
+      const alerts = adapter.parseAlerts(
+        makeMeteoSwissAttributes([{ type: 'forest_fires', level: 3, levelLabel: 'significant_hazard' }]),
+        hass,
+      );
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].event).toBe('Waldbrandgefahr');
+      expect(alerts[0].severityLabel).toBe('Erhebliche Gefahr');
+      expect(alerts[0].iconHint).toBe('forest_fires');
+      expect(alerts[0].eventCode).toBe('forest fires');
+      expect(alerts[0].id).toMatch(/^meteoswiss_forest_fires_/);
+    });
+
+    it('falls back to raw value when hass.localize is absent or misses', () => {
+      const alerts = adapter.parseAlerts(
+        makeMeteoSwissAttributes([{ type: 'slippery_roads', level: 3, levelLabel: 'significant_hazard' }]),
+      );
+      expect(alerts[0].event).toBe('slippery_roads');
+      expect(alerts[0].severityLabel).toBe('significant_hazard');
+      expect(alerts[0].iconHint).toBe('slippery_roads');
+    });
+
+    it('continues working with legacy capitalized English values when hass.localize misses', () => {
+      const hass = {
+        states: {},
+        locale: { language: 'de', time_format: '24', date_format: 'DMY' },
+        localize: () => '',
+      } as HomeAssistant;
+
+      const alerts = adapter.parseAlerts(
+        makeMeteoSwissAttributes([{ type: 'Forest fires', level: 3, levelLabel: 'Significant hazard' }]),
+        hass,
+      );
+      expect(alerts[0].event).toBe('Forest fires');
+      expect(alerts[0].severityLabel).toBe('Significant hazard');
+      expect(alerts[0].iconHint).toBe('Forest fires');
     });
   });
 });

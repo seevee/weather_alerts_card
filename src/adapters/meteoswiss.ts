@@ -1,5 +1,17 @@
-import { AlertAdapter, AlertProvider, AlertSeverity, WeatherAlert } from '../types';
+import { AlertAdapter, AlertProvider, AlertSeverity, HomeAssistant, WeatherAlert } from '../types';
 import { parseTimestamp } from '../utils';
+
+const SWISSWEATHER_ATTR_TRANSLATION_PREFIX =
+  'component.swissweather.entity.sensor.warnings.state_attributes';
+
+function localizeAttributeValue(
+  hass: HomeAssistant | undefined,
+  attribute: 'warning_types' | 'warning_levels',
+  raw: string,
+): string {
+  if (!raw) return '';
+  return hass?.localize?.(`${SWISSWEATHER_ATTR_TRANSLATION_PREFIX}.${attribute}.state.${raw}`) || raw;
+}
 
 // Last-resort fallback when the sensor exposes no per-warning deep link. The
 // integration's own `warning_links` are the primary source (mapped per-alert
@@ -41,7 +53,7 @@ export class MeteoSwissAdapter implements AlertAdapter {
       && Array.isArray(attributes['warning_valid_from']);
   }
 
-  parseAlerts(attributes: Record<string, unknown>): WeatherAlert[] {
+  parseAlerts(attributes: Record<string, unknown>, hass?: HomeAssistant): WeatherAlert[] {
     const arr = (key: string): unknown[] =>
       Array.isArray(attributes[key]) ? (attributes[key] as unknown[]) : [];
 
@@ -77,15 +89,17 @@ export class MeteoSwissAdapter implements AlertAdapter {
       // Skip level 0 (no danger) and non-numeric levels.
       if (level === 0) continue;
 
-      const event = text(types[i]);
+      const rawEvent = text(types[i]);
+      const event = localizeAttributeValue(hass, 'warning_types', rawEvent);
       const { severity, label } = mapSeverity(level);
-      const severityLabel = text(levels[i]) || label;
+      const rawLevel = text(levels[i]);
+      const severityLabel = localizeAttributeValue(hass, 'warning_levels', rawLevel) || label;
 
       const onsetTs = validFrom[i] != null ? parseTimestamp(String(validFrom[i])) : 0;
       const endsTs = validTo[i] != null ? parseTimestamp(String(validTo[i])) : 0;
 
       alerts.push({
-        id: `meteoswiss_${event}_${onsetTs}`,
+        id: `meteoswiss_${rawEvent}_${onsetTs}`,
         event,
         severity,
         severityLabel,
@@ -100,12 +114,12 @@ export class MeteoSwissAdapter implements AlertAdapter {
         headline: '',
         areaDesc: '',
         zones: [],
-        eventCode: event,
+        eventCode: rawEvent.replace(/_/g, ' '),
         provider: 'meteoswiss',
         phase: '',
         severityInferred: false,
         certaintyInferred: false,
-        iconHint: event,
+        iconHint: rawEvent,
       });
     }
 
