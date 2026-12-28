@@ -35,6 +35,9 @@ export interface HomeAssistant {
     data?: Record<string, unknown>,
     target?: Record<string, unknown>,
   ): Promise<unknown>;
+  // Translate a Home Assistant localization key into the user's frontend
+  // language; returns '' when the key is unknown.
+  localize?(key: string, ...args: unknown[]): string;
 }
 
 /** What a card returns from getGridOptions() for Home Assistant's sections
@@ -270,7 +273,7 @@ export interface WeatherAlert {
 export interface AlertAdapter {
   provider: AlertProvider;
   canHandle(attributes: Record<string, unknown>): boolean;
-  parseAlerts(attributes: Record<string, unknown>): WeatherAlert[];
+  parseAlerts(attributes: Record<string, unknown>, hass?: HomeAssistant): WeatherAlert[];
   // Per-incident providers (e.g. NSW RFS) explode a feed into many
   // dynamically-named entities, each carrying a `source` state attribute. An
   // adapter lists those source values here so the card can auto-collect every

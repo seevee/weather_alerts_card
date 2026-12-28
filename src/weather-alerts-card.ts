@@ -1000,7 +1000,7 @@ export class WeatherAlertsCard extends LitElement {
         if (adapter.stableIds) stableIdProviders.add(adapter.provider);
         if (adapter.relay) relayProviders.add(adapter.provider);
       }
-      const parsed = adapter.parseAlerts(attributes);
+      const parsed = adapter.parseAlerts(attributes, this.hass);
       for (const a of parsed) a.sourceEntityId = entityId;
       allAlerts.push(...parsed);
     }
