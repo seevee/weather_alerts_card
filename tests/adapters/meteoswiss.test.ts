@@ -291,9 +291,9 @@ describe('MeteoSwissAdapter', () => {
       expect(alerts[0].id).toMatch(/^meteoswiss_/);
     });
 
-    it('localizes slug warning_types and warning_levels via hass.localize while keeping slug iconHint', () => {
+    it('localizes slug warning_types and warning_levels via hass.localize while keeping language-neutral eventCode and iconHint', () => {
       const translations: Record<string, string> = {
-        'component.swissweather.entity.sensor.warnings.state_attributes.warning_types.state.avalanches': 'Lawinen',
+        'component.swissweather.entity.sensor.warnings.state_attributes.warning_types.state.forest_fires': 'Waldbrandgefahr',
         'component.swissweather.entity.sensor.warnings.state_attributes.warning_levels.state.significant_hazard': 'Erhebliche Gefahr',
       };
       const hass = {
@@ -303,15 +303,15 @@ describe('MeteoSwissAdapter', () => {
       } as HomeAssistant;
 
       const alerts = adapter.parseAlerts(
-        makeMeteoSwissAttributes([{ type: 'avalanches', level: 3, levelLabel: 'significant_hazard' }]),
+        makeMeteoSwissAttributes([{ type: 'forest_fires', level: 3, levelLabel: 'significant_hazard' }]),
         hass,
       );
       expect(alerts).toHaveLength(1);
-      expect(alerts[0].event).toBe('Lawinen');
+      expect(alerts[0].event).toBe('Waldbrandgefahr');
       expect(alerts[0].severityLabel).toBe('Erhebliche Gefahr');
-      expect(alerts[0].iconHint).toBe('avalanches');
-      expect(alerts[0].eventCode).toBe('Lawinen');
-      expect(alerts[0].id).toMatch(/^meteoswiss_avalanches_/);
+      expect(alerts[0].iconHint).toBe('forest_fires');
+      expect(alerts[0].eventCode).toBe('forest fires');
+      expect(alerts[0].id).toMatch(/^meteoswiss_forest_fires_/);
     });
 
     it('falls back to raw value when hass.localize is absent or misses', () => {

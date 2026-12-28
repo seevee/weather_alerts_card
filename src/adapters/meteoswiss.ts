@@ -114,7 +114,7 @@ export class MeteoSwissAdapter implements AlertAdapter {
         headline: '',
         areaDesc: '',
         zones: [],
-        eventCode: event,
+        eventCode: rawEvent.replace(/_/g, ' '),
         provider: 'meteoswiss',
         phase: '',
         severityInferred: false,
