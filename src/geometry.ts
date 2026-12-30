@@ -78,6 +78,92 @@ export async function fetchGeometry(
   }
 }
 
+// --- Inline polygons --------------------------------------------------------
+// A provider that puts the polygon in the entity's own attributes (nws_alerts'
+// `Geometry`) needs no fetch. An attribute is unchecked input though, and the
+// builders below trust what they are given, so it is read once here into the
+// only shape they draw: outer rings of finite [lon, lat] pairs, with the box
+// that frames them.
+
+export type PolygonGeometry = GeoJsonPolygon | GeoJsonMultiPolygon;
+
+export interface InlinePolygon {
+  polygon: PolygonGeometry;
+  bbox: Bbox;
+}
+
+// The usable positions of one ring, or null when fewer than three are left.
+function cleanRing(raw: unknown): LonLat[] | null {
+  if (!Array.isArray(raw)) return null;
+  const ring: LonLat[] = [];
+  for (const pt of raw as unknown[]) {
+    if (!Array.isArray(pt)) continue;
+    const lon: unknown = pt[0];
+    const lat: unknown = pt[1];
+    if (typeof lon !== 'number' || typeof lat !== 'number') continue;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    if (Math.abs(lon) > 180 || Math.abs(lat) > 90) continue;
+    ring.push([lon, lat]);
+  }
+  return ring.length >= 3 ? ring : null;
+}
+
+// Rings → one geometry and its box. Nothing when there is no ring, when the
+// box has no width or height, or when it is wider than half the globe: that
+// is a shape across the antimeridian, and min/max would frame the whole world
+// around it.
+function polygonFromRings(rings: LonLat[][]): InlinePolygon | undefined {
+  const [first] = rings;
+  if (!first) return undefined;
+  let minlon = Infinity, minlat = Infinity, maxlon = -Infinity, maxlat = -Infinity;
+  for (const ring of rings) {
+    for (const [lon, lat] of ring) {
+      if (lon < minlon) minlon = lon;
+      if (lon > maxlon) maxlon = lon;
+      if (lat < minlat) minlat = lat;
+      if (lat > maxlat) maxlat = lat;
+    }
+  }
+  if (maxlon - minlon > 180) return undefined;
+  if (maxlon === minlon || maxlat === minlat) return undefined;
+  const polygon: PolygonGeometry = rings.length === 1
+    ? { type: 'Polygon', coordinates: [first] }
+    : { type: 'MultiPolygon', coordinates: rings.map(ring => [ring]) };
+  return { polygon, bbox: [minlon, minlat, maxlon, maxlat] };
+}
+
+// The usable outer rings of whatever an attribute held. `outerRings` already
+// shrugs off a geometry of the wrong type or shape; `cleanRing` checks what is
+// inside the rings it finds.
+function usableRings(geometry: unknown): LonLat[][] {
+  if (typeof geometry !== 'object' || geometry === null) return [];
+  return outerRings(geometry as GeoJsonGeometry)
+    .map(cleanRing)
+    .filter((ring): ring is LonLat[] => ring !== null);
+}
+
+/**
+ * Reads a GeoJSON geometry out of an entity attribute. Polygon and
+ * MultiPolygon only, outer rings only (the builders drop holes anyway). A
+ * position that is not a finite [lon, lat] pair is left out, and a ring with
+ * fewer than three left is dropped. Anything else, `null` included, is
+ * `undefined`: the alert simply has no map.
+ */
+export function parsePolygonGeometry(raw: unknown): InlinePolygon | undefined {
+  return polygonFromRings(usableRings(raw));
+}
+
+/**
+ * Several alerts' polygons as one geometry with one box, for a row that
+ * stands for all of them. The same ring twice is kept once. `undefined` under
+ * the same rules as `parsePolygonGeometry`.
+ */
+export function unionPolygons(polygons: PolygonGeometry[]): InlinePolygon | undefined {
+  const rings = new Map(
+    polygons.flatMap(usableRings).map((ring): [string, LonLat[]] => [JSON.stringify(ring), ring]));
+  return polygonFromRings([...rings.values()]);
+}
+
 // Smallest span we allow in projected space — guards against a zero/degenerate
 // viewBox (single-point bbox or a numerically collapsed axis).
 const MIN_SPAN = 1e-4;

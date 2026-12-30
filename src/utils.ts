@@ -1,6 +1,7 @@
 import { WeatherAlert, WeatherAlertsCardConfig, AlertProgress, AlertProvider, ContrastMode, HomeAssistant, TimelineHorizon, TIMELINE_HORIZON_HOURS } from './types';
 import { t } from './localize';
 import { NWS_EVENT_COLORS } from './nws-colors';
+import { unionPolygons } from './geometry';
 
 const WEATHER_ICONS: [readonly string[], string][] = [
   // Severe — specific phrases first
@@ -894,6 +895,7 @@ function fillFromDropped(kept: WeatherAlert, dropped: WeatherAlert[]): WeatherAl
     if (!carriesGeometry(out) && carriesGeometry(d)) {
       if (d.bbox) out.bbox = d.bbox;
       if (d.geometryRef) out.geometryRef = d.geometryRef;
+      if (d.polygon) out.polygon = d.polygon;
       if (d.point) out.point = d.point;
     }
   }
@@ -978,6 +980,16 @@ export function deduplicateAlerts(
     for (const alert of group) {
       for (const z of alert.zones) zoneSet.add(z.toUpperCase());
       if (alert.areaDesc) areaDescs.add(alert.areaDesc);
+    }
+
+    // Members that carry their own polygon are different places (two Flood
+    // Warnings on two rivers), so the row draws all of them. A member without
+    // one adds nothing, and a union that cannot be framed leaves the
+    // representative's own shape.
+    const shape = unionPolygons(group.flatMap(a => (a.polygon ? [a.polygon] : [])));
+    if (shape) {
+      representative.polygon = shape.polygon;
+      representative.bbox = shape.bbox;
     }
 
     representative.zones = [...zoneSet];

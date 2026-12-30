@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Overrides } from './types';
 
 import '../src/weather-alerts-card';
@@ -491,6 +491,55 @@ describe('an issuer map picture (BoM)', () => {
     const noConn = await mountCard(bomConfig(), makeHass({ 'sensor.sydney_warnings': bomWarning([{ local_url: LOCAL }]) }));
     expect(q(noConn.card, '.alert-geometry-map')).toBeNull();
     noConn.cleanup();
+  });
+});
+
+describe('an inline polygon (nws_alerts Geometry)', () => {
+  // Boulder-ish, the frame the cap_alerts fixture uses.
+  const RING = [[-105.3, 39.9], [-105.1, 39.9], [-105.1, 40.1], [-105.3, 40.1], [-105.3, 39.9]];
+  const nwsPolygonAlert = (Geometry: unknown = { type: 'Polygon', coordinates: [RING] }) => {
+    const entity = nwsAlert();
+    entity.attributes.Alerts = entity.attributes.Alerts.map(a => ({ ...a, Event: 'Flood Warning', Geometry }));
+    return entity;
+  };
+  const nwsConfig = (extra: Partial<WeatherAlertsCardConfig> = {}) =>
+    ({ ...capConfig(extra), entity: 'sensor.nws_alerts' });
+  // A live connection, so a fetch would be possible if the card wanted one.
+  const withConnection = (hass: HomeAssistant) => {
+    const sendMessagePromise = vi.fn((_msg: { type: string }) => Promise.resolve(null));
+    (hass as unknown as Record<string, unknown>).connection = { sendMessagePromise };
+    return { hass, sendMessagePromise };
+  };
+
+  it('draws the outline in its own frame at once, with no geometry request', async () => {
+    const { hass, sendMessagePromise } = withConnection(makeHass({ 'sensor.nws_alerts': nwsPolygonAlert() }));
+    const { card, cleanup } = await mountCard(nwsConfig(), hass);
+    const svg = q(card, 'svg.alert-geometry');
+    expect(svg).not.toBeNull();
+    expect(svg!.classList.contains('point')).toBe(false);
+    const shape = q(card, '.alert-geometry .geometry-shape');
+    expect(shape).not.toBeNull();
+    expect(inside(anchorOf(shape!), viewBoxOf(svg!))).toBe(true);
+    expect(q(card, '.geometry-marker')).toBeNull();
+    expect(sendMessagePromise.mock.calls.map(([msg]) => msg.type))
+      .not.toContain('cap_alerts/geometry');
+    cleanup();
+  });
+
+  it('draws the outline over the tiles in map style', async () => {
+    const { card, cleanup } = await mountCard(
+      nwsConfig(MAP), makeHass({ 'sensor.nws_alerts': nwsPolygonAlert() }));
+    expect(qAll(card, '.geometry-tiles image').length).toBeGreaterThan(0);
+    expect(q(card, '.alert-geometry .geometry-shape')).not.toBeNull();
+    cleanup();
+  });
+
+  it('draws no map for a zone-based alert, whose Geometry is null', async () => {
+    const { card, cleanup } = await mountCard(
+      nwsConfig(), makeHass({ 'sensor.nws_alerts': nwsPolygonAlert(null) }));
+    expect(q(card, '.meta-grid')).not.toBeNull();
+    expect(q(card, '.alert-geometry')).toBeNull();
+    cleanup();
   });
 });
 

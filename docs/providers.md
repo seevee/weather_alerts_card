@@ -49,6 +49,13 @@ From NWS Alerts 6.9 each alert also shows a phase badge (New, Continued, Extende
 Expanded, Corrected, Expiring), read from the alert's VTEC action. Products without
 VTEC, such as air quality alerts, show none.
 
+From NWS Alerts 6.10 the sensor carries the polygon NWS draws for a warning. With
+`showGeometry: true` the details show it as the
+[mini-map](/configuration#affected-area-mini-map) outline, with nothing fetched. Flood and
+storm-based warnings have one. Most alerts are issued for whole zones and have none, so
+they show no map. When the card merges several warnings into one row, the map draws each
+warning's polygon.
+
 From NWS Alerts 6.9 a zone or GPS sensor stays available through an NWS API outage. It
 keeps its last alerts and drops each one as it ends. The card watches the integration's
 API Status sensor for this: once it has been off for two minutes, the
@@ -570,8 +577,8 @@ once per alert, outside render, shared by every card on the dashboard. Until tha
 arrives, and while a call fails, the entity shows as an unavailable source. **cap_alerts**
 rows arrive through the CAP Alerts integration, one entity per alert.
 
-Geometry is a tier: **polygon** (fetched out of band by `geometry_ref`, with `bbox`
-drawn meanwhile), **point** (a single marker, the origin of `maxDistanceKm`,
+Geometry is a tier: **polygon** (CAP Alerts: fetched out of band by `geometry_ref`, with
+`bbox` drawn meanwhile; NWS Alerts 6.10+: carried on the sensor and drawn at once), **point** (a single marker, the origin of `maxDistanceKm`,
 `sortOrder: distance` and the distance row) or **none**. Filters: **Z** `zones`, **E**
 `eventCodes` / `excludeEventCodes`, **S** `minSeverity`, **D** `maxDistanceKm` and
 `sortOrder: distance`, **X** `hideExpired`. `zones` and `eventCodes` hide every alert
@@ -580,7 +587,7 @@ not set it for that source.
 
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
-| NWS | card adapter (`nws_alerts`) | none | — | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
+| NWS | card adapter (`nws_alerts`) | polygon or none (NWS Alerts 6.10+) | The warning's own polygon where NWS draws one (flood and storm-based warnings), carried on the sensor; zone-based alerts carry no shape | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
 | BoM | card adapter (`bureau_of_meteorology`, `ha_bom_australia`) | none | — | no | BoM's own severity code when it names a tier (`EXT`, `SEV`; bureau_of_meteorology, ha_bom_australia 2.2.1+), no tilde. Otherwise inferred from the title, then the type; always tilde | Absent | E (BoM's type code, e.g. `WHW`), S, X. Z hides everything: BoM's new API has no zone codes |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |

@@ -2493,7 +2493,9 @@ export class WeatherAlertsCard extends LitElement {
       const src = alert.mapImage?.startsWith('/') ? this._signedImages.get(alert.mapImage)?.url : alert.mapImage;
       return src ? this._renderGeometryImage(alert, src) : nothing;
     }
-    const geometry = alert.geometryRef ? this._geometryCache.get(alert.geometryRef) : undefined;
+    // An outline the alert carries itself needs no fetch and is drawn at once.
+    const geometry = alert.polygon
+      ?? (alert.geometryRef ? this._geometryCache.get(alert.geometryRef) : undefined);
     if (this._config?.geometryStyle === 'map') {
       // Default basemap needs the proxy token. Until it arrives — or for good
       // on a core without map_tiles — the plain outline is the honest render:

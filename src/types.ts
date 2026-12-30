@@ -1,4 +1,5 @@
 import type { Connection } from 'home-assistant-js-websocket';
+import type { PolygonGeometry } from './geometry';
 
 // HA types (subset needed by card + editor)
 export interface HomeAssistant {
@@ -265,6 +266,7 @@ export interface WeatherAlert {
   severityBadgeLabel?: string | undefined; // Optional override for the severity badge text (rendered raw, e.g. ECCC's `impact` field "High"/"Élevée"). Falls back to localized tier when absent.
   bbox?: [number, number, number, number]; // [minlon, minlat, maxlon, maxlat] (lon-first); synchronous from cap_alerts and INMET attributes. Drives the geometry mini-map frame.
   geometryRef?: string;    // Opaque handle for the out-of-band cap_alerts geometry fetch (full polygon). Empty/absent when unavailable.
+  polygon?: PolygonGeometry; // The alert's own outline when the provider sends it in the entity's attributes (nws_alerts 6.10+ `Geometry`), already checked by parsePolygonGeometry. Always set together with the `bbox` that frames it; drawn with no fetch, ahead of a `geometryRef` one
   mapImage?: string;       // The issuer's own picture of the affected area, as an image URL: https, or a same-origin path (BoM's warning-area PNG through bureau_of_meteorology's enrichment). The mini-map slot shows it when the alert has no bbox or point to draw
   point?: [number, number]; // [lon, lat] (lon-first, same convention as bbox) — where the incident IS, for point-incident providers; absent for area warnings. Never the centre of an affected area. Consumed by the maxDistanceKm filter, the detail panel's distance row, and the geometry mini-map's incident marker (which synthesizes its own framing box when `bbox` is absent — an adapter must NOT fake a bbox from a point).
 }
@@ -324,6 +326,7 @@ export interface NwsAlert {
     UGC?: string[];
     SAME?: string[];
   };
+  Geometry?: unknown;        // The alert's GeoJSON geometry as api.weather.gov sends it, null on a zone-based alert (v6.10+). Unchecked: read through parsePolygonGeometry
 }
 
 // A BoM warning as the adapter reads it, from bureau_of_meteorology or

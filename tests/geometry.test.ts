@@ -6,6 +6,8 @@ import {
   markerPath,
   mapTilesUrl,
   fetchMapTilesToken,
+  parsePolygonGeometry,
+  unionPolygons,
   DEFAULT_TILE_URL,
   DEFAULT_TILE_ATTRIBUTION,
   POINT_FRAME_RADIUS_KM,
@@ -163,6 +165,114 @@ describe('buildGeometrySvg', () => {
       expect(referenceMarker!.x).toBeLessThan(0);
       expect(viewBoxDims(viewBox).w).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('parsePolygonGeometry', () => {
+  // A closed five-point ring, the shape api.weather.gov sends for a warning.
+  const RING = [[-105.3, 39.9], [-105.1, 39.9], [-105.1, 40.1], [-105.3, 40.1], [-105.3, 39.9]];
+  const OTHER = [[-104.0, 38.0], [-103.5, 38.0], [-103.5, 38.4], [-104.0, 38.0]];
+
+  it('reads a Polygon into its outer ring and the box that frames it', () => {
+    const out = parsePolygonGeometry({ type: 'Polygon', coordinates: [RING] });
+    expect(out).toEqual({
+      polygon: { type: 'Polygon', coordinates: [RING] },
+      bbox: [-105.3, 39.9, -105.1, 40.1],
+    });
+  });
+
+  it('drops the holes of a Polygon', () => {
+    const hole = [[-105.25, 39.95], [-105.15, 39.95], [-105.15, 40.05], [-105.25, 39.95]];
+    const out = parsePolygonGeometry({ type: 'Polygon', coordinates: [RING, hole] });
+    expect(out?.polygon.coordinates).toEqual([RING]);
+  });
+
+  it('reads a MultiPolygon into one outer ring per part, framed together', () => {
+    const out = parsePolygonGeometry({ type: 'MultiPolygon', coordinates: [[RING], [OTHER]] });
+    expect(out?.polygon).toEqual({ type: 'MultiPolygon', coordinates: [[RING], [OTHER]] });
+    expect(out?.bbox).toEqual([-105.3, 38.0, -103.5, 40.1]);
+  });
+
+  it('gives a one-part MultiPolygon back as a Polygon', () => {
+    const out = parsePolygonGeometry({ type: 'MultiPolygon', coordinates: [[RING]] });
+    expect(out?.polygon).toEqual({ type: 'Polygon', coordinates: [RING] });
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'POLYGON((0 0, 1 1, 1 0, 0 0))'],
+    ['a number', 7],
+    ['a Point', { type: 'Point', coordinates: [-105.2, 40.0] }],
+    ['a Polygon with no coordinates', { type: 'Polygon' }],
+    ['a Polygon with no rings', { type: 'Polygon', coordinates: [] }],
+    ['a MultiPolygon whose parts are not arrays', { type: 'MultiPolygon', coordinates: [null, 3] }],
+    ['a ring that is not an array', { type: 'Polygon', coordinates: ['ring'] }],
+    ['a ring of two points', { type: 'Polygon', coordinates: [[[0, 0], [1, 1]]] }],
+    ['a ring with no height', { type: 'Polygon', coordinates: [[[0, 5], [1, 5], [2, 5]]] }],
+    ['a ring with no width', { type: 'Polygon', coordinates: [[[5, 0], [5, 1], [5, 2]]] }],
+  ])('has nothing for %s', (_name, raw) => {
+    expect(parsePolygonGeometry(raw)).toBeUndefined();
+  });
+
+  it('leaves out positions that are not finite [lon, lat] pairs', () => {
+    const dirty = [
+      RING[0], null, 'x', [NaN, 40], ['-105.2', 40], [-105.2], [-200, 40], [-105.2, 95],
+      [Infinity, 40], ...RING.slice(1),
+    ];
+    const out = parsePolygonGeometry({ type: 'Polygon', coordinates: [dirty] });
+    expect(out?.polygon.coordinates).toEqual([RING]);
+  });
+
+  it('drops a ring with too few usable positions and keeps the rest', () => {
+    const out = parsePolygonGeometry({
+      type: 'MultiPolygon',
+      coordinates: [[[[0, 0], [NaN, 1], [1, 1]]], [OTHER]],
+    });
+    expect(out?.polygon).toEqual({ type: 'Polygon', coordinates: [OTHER] });
+  });
+
+  it('has nothing for a shape across the antimeridian', () => {
+    const aleutians = [[179.5, 51.0], [-179.5, 51.0], [-179.5, 52.0], [179.5, 52.0], [179.5, 51.0]];
+    expect(parsePolygonGeometry({ type: 'Polygon', coordinates: [aleutians] })).toBeUndefined();
+  });
+
+  it('feeds both builders: the outline fills its own frame', () => {
+    const out = parsePolygonGeometry({ type: 'Polygon', coordinates: [RING] })!;
+    const { shapePath } = buildGeometrySvg(out.bbox, out.polygon);
+    expect(shapePath).toMatch(/^M0,/);
+    expect(shapePath.endsWith('Z')).toBe(true);
+    expect(buildGeometryMap(out.bbox, out.polygon).shapePath).not.toBe('');
+  });
+});
+
+describe('unionPolygons', () => {
+  const A = [[-105.3, 39.9], [-105.1, 39.9], [-105.1, 40.1], [-105.3, 39.9]];
+  const B = [[-104.0, 38.0], [-103.5, 38.0], [-103.5, 38.4], [-104.0, 38.0]];
+  const C = [[-102.0, 37.0], [-101.5, 37.0], [-101.5, 37.4], [-102.0, 37.0]];
+  const poly = (ring: number[][]): GeoJsonPolygon => ({ type: 'Polygon', coordinates: [ring] });
+
+  it('has nothing for an empty list', () => {
+    expect(unionPolygons([])).toBeUndefined();
+  });
+
+  it('gives one polygon back as it is', () => {
+    expect(unionPolygons([poly(A)])).toEqual({ polygon: poly(A), bbox: [-105.3, 39.9, -105.1, 40.1] });
+  });
+
+  it('stacks different polygons into one MultiPolygon under one box', () => {
+    const multi: GeoJsonMultiPolygon = { type: 'MultiPolygon', coordinates: [[B], [C]] };
+    const out = unionPolygons([poly(A), multi]);
+    expect(out?.polygon).toEqual({ type: 'MultiPolygon', coordinates: [[A], [B], [C]] });
+    expect(out?.bbox).toEqual([-105.3, 37.0, -101.5, 40.1]);
+  });
+
+  it('keeps the same ring once', () => {
+    expect(unionPolygons([poly(A), poly(A)])?.polygon).toEqual(poly(A));
+  });
+
+  it('has nothing when the parts together span more than half the globe', () => {
+    const guam = [[144.6, 13.2], [145.0, 13.2], [145.0, 13.7], [144.6, 13.2]];
+    expect(unionPolygons([poly(A), poly(guam)])).toBeUndefined();
   });
 });
 
