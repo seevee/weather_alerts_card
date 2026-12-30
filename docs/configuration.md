@@ -60,9 +60,10 @@ checkbox, which appears only when a matching integration is installed.
 
 ::: warning `zones` hides everything on providers that carry no zone codes
 Zone lists are populated by CAP Alerts (UGC, SAME, EMMA_ID, NUTS and any other geocode
-scheme). **Alerts with no matching zone are hidden**, so setting `zones` on a provider
-that carries none hides every alert. The recommended NWS integration does not emit zone
-codes, and neither does BoM's new API.
+scheme) and by NWS Alerts 6.10 and later (UGC codes, see the
+[NWS notes](/providers#nws-us)). **Alerts with no matching zone are hidden**, so setting
+`zones` on a provider that carries none hides every alert. NWS Alerts before 6.10 sends
+no zone codes, and neither does BoM's new API.
 :::
 
 `minSeverity` never hides an alert whose severity is unknown or unclassified — those are
