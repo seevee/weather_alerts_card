@@ -105,6 +105,30 @@ describe('NwsAdapter', () => {
       expect(alerts[0].zones.filter(z => z === 'COZ039')).toHaveLength(1);
     });
 
+    it('reads Geometry into the polygon and the box that frames it', () => {
+      const ring = [[-105.3, 39.9], [-105.1, 39.9], [-105.1, 40.1], [-105.3, 40.1], [-105.3, 39.9]];
+      const attrs = makeNwsAttributes([{ Geometry: { type: 'Polygon', coordinates: [ring] } }]);
+      const [alert] = adapter.parseAlerts(attrs);
+      expect(alert.polygon).toEqual({ type: 'Polygon', coordinates: [ring] });
+      expect(alert.bbox).toEqual([-105.3, 39.9, -105.1, 40.1]);
+      // Nothing to fetch, and an area is not a point.
+      expect(alert.geometryRef).toBeUndefined();
+      expect(alert.point).toBeUndefined();
+    });
+
+    it.each([
+      ['null, a zone-based alert', null],
+      ['absent, an older integration', undefined],
+      ['malformed', { type: 'Polygon', coordinates: 'x' }],
+      ['not a polygon', { type: 'Point', coordinates: [-105.2, 40.0] }],
+    ])('keeps the alert and gives it no map when Geometry is %s', (_name, Geometry) => {
+      const alerts = adapter.parseAlerts(makeNwsAttributes([{ Geometry }]));
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].event).toBe('Tornado Warning');
+      expect('polygon' in alerts[0]).toBe(false);
+      expect('bbox' in alerts[0]).toBe(false);
+    });
+
     it('skips non-string zone entries without throwing', () => {
       const attrs = makeNwsAttributes([{
         // Malformed payload: null / numeric entries mixed with valid ones.

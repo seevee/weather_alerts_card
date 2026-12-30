@@ -945,6 +945,30 @@ describe('deduplicateAlerts', () => {
     expect(result[0].areaDesc).toBe('Same Area');
   });
 
+  it('draws every member\'s polygon on a merged row', () => {
+    const ringA = [[-105.3, 39.9], [-105.1, 39.9], [-105.1, 40.1], [-105.3, 39.9]];
+    const ringB = [[-104.0, 38.0], [-103.5, 38.0], [-103.5, 38.4], [-104.0, 38.0]];
+    const result = deduplicateAlerts([
+      makeAlert({ id: 'a', polygon: { type: 'Polygon', coordinates: [ringA] }, bbox: [-105.3, 39.9, -105.1, 40.1] }),
+      makeAlert({ id: 'b', polygon: { type: 'Polygon', coordinates: [ringB] }, bbox: [-104.0, 38.0, -103.5, 38.4] }),
+      makeAlert({ id: 'c' }), // zone-based: no shape of its own
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0].mergedCount).toBe(3);
+    expect(result[0].polygon).toEqual({ type: 'MultiPolygon', coordinates: [[ringA], [ringB]] });
+    expect(result[0].bbox).toEqual([-105.3, 38.0, -103.5, 40.1]);
+  });
+
+  it('leaves a merged row as it was when no member carries a polygon', () => {
+    const result = deduplicateAlerts([
+      makeAlert({ id: 'a', bbox: [1, 2, 3, 4], geometryRef: 'ref-a' }),
+      makeAlert({ id: 'b', bbox: [5, 6, 7, 8], geometryRef: 'ref-b' }),
+    ]);
+    expect(result[0].polygon).toBeUndefined();
+    expect(result[0].bbox).toEqual([1, 2, 3, 4]);
+    expect(result[0].geometryRef).toBe('ref-a');
+  });
+
   it('sets mergedCount when zones are empty', () => {
     const a = makeAlert({ id: 'a', zones: [], areaDesc: 'Area A' });
     const b = makeAlert({ id: 'b', zones: [], areaDesc: 'Area B' });
@@ -1323,6 +1347,17 @@ describe('deduplicateAlerts cross-provider: who is kept, what is filled', () => 
     expect(kept).toMatchObject({
       headline: '', areaDesc: '', onsetTs: 0, sentTs: 0, severity: 'moderate', description: 'Body one',
     });
+  });
+
+  it('moves an inline polygon with its box', () => {
+    const polygon = { type: 'Polygon' as const, coordinates: [[[1, 2], [3, 2], [3, 4], [1, 2]]] };
+    const [kept] = dedup(pair(
+      { provider: 'cap' },
+      { provider: 'nws', polygon, bbox: [1, 2, 3, 4] },
+    ), ['cap', 'nws']);
+    expect(kept.provider).toBe('cap');
+    expect(kept.polygon).toEqual(polygon);
+    expect(kept.bbox).toEqual([1, 2, 3, 4]);
   });
 
   it('keeps the geometry the kept copy has, whole, even when the dropped one has more', () => {

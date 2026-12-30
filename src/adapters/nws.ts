@@ -1,4 +1,5 @@
 import { AlertAdapter, AlertProvider, AlertSeverity, NwsAlert, WeatherAlert } from '../types';
+import { parsePolygonGeometry } from '../geometry';
 import { normalizeSeverity, parseTimestamp } from '../utils';
 
 function extractZoneCode(url: string): string {
@@ -94,6 +95,9 @@ export class NwsAdapter implements AlertAdapter {
   private _normalize(a: NwsAlert, phase: string): WeatherAlert {
     const severity = normalizeSeverity(a.Severity) as AlertSeverity;
     const hazardEndTs = parseTimestamp(a.Ends);
+    // Storm-based and flood products carry their own polygon; a zone-based
+    // alert sends null and gets no map.
+    const shape = parsePolygonGeometry(a.Geometry);
     return {
       id: a.ID,
       event: a.Event || 'Unknown',
@@ -119,6 +123,7 @@ export class NwsAdapter implements AlertAdapter {
       phase,
       severityInferred: !a.Severity || normalizeSeverity(a.Severity) === 'unknown',
       certaintyInferred: false,
+      ...(shape && { polygon: shape.polygon, bbox: shape.bbox }),
     };
   }
 }
