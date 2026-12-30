@@ -235,9 +235,11 @@ export class WeatherAlertsCardEditor extends LitElement {
   }
 
   /** True when all configured entities have zero active alerts (auto-preview will kick in).
-   *  Returns false if no entities are configured, none resolve, or any are unavailable/unknown. */
+   *  Returns false if no entities are configured, none resolve, or any are unavailable/unknown,
+   *  and when a device or a feed is configured: their alerts are not in these states (#527). */
   private _hasNoRealAlerts(): boolean {
     if (!this.hass || !this._config?.entity) return false;
+    if (configuredDevices(this._config).length > 0 || this._config.sources?.length) return false;
     const allIds = this._getSelectedEntities();
     let resolvedCount = 0;
     for (const id of allIds) {
@@ -368,15 +370,22 @@ export class WeatherAlertsCardEditor extends LitElement {
       delete newConfig.entities;
     }
 
-    if (newConfig.hideNoAlerts) {
-      const visibility = this._syncMultiEntityVisibility(newConfig);
-      if (visibility) {
-        newConfig.visibility = visibility;
-      } else {
-        delete newConfig.visibility;
-      }
-    }
+    this._resyncVisibility(newConfig);
     this._fireConfigChanged(newConfig);
+  }
+
+  // A source change under hideNoAlerts rebuilds the managed visibility
+  // condition: it names the entities, and it must go once a device or a feed
+  // joins them (_syncMultiEntityVisibility). Without hideNoAlerts the user's
+  // visibility is left as it is.
+  private _resyncVisibility(newConfig: WeatherAlertsCardConfig): void {
+    if (!newConfig.hideNoAlerts) return;
+    const visibility = this._syncMultiEntityVisibility(newConfig);
+    if (visibility) {
+      newConfig.visibility = visibility;
+    } else {
+      delete newConfig.visibility;
+    }
   }
 
   private _deviceChanged(ev: CustomEvent<{ value?: unknown }>): void {
@@ -404,6 +413,7 @@ export class WeatherAlertsCardEditor extends LitElement {
     } else {
       delete newConfig.devices;
     }
+    this._resyncVisibility(newConfig);
     this._fireConfigChanged(newConfig);
   }
 
@@ -429,6 +439,7 @@ export class WeatherAlertsCardEditor extends LitElement {
     } else {
       delete newConfig.sources;
     }
+    this._resyncVisibility(newConfig);
     this._fireConfigChanged(newConfig);
   }
 
@@ -537,7 +548,8 @@ export class WeatherAlertsCardEditor extends LitElement {
    * Rebuild visibility conditions for all configured entities (primary + extras).
    * HA combines top-level visibility conditions with AND, so for 2+ entities we
    * wrap per-entity state conditions in an `or` block — otherwise the card
-   * would stay hidden unless every entity had alerts.
+   * would stay hidden unless every entity had alerts. Entity-only configs
+   * only: with a device or a feed the managed condition is removed.
    */
   private _syncMultiEntityVisibility(
     config: WeatherAlertsCardConfig,
@@ -561,7 +573,13 @@ export class WeatherAlertsCardEditor extends LitElement {
       c => !this._isManagedCondition(c, managedIds),
     );
 
-    if (config.hideNoAlerts && allIds.size > 0) {
+    // The condition can only name entities. A device's or a feed's alert
+    // entities come and go, so a config that has either gets no condition:
+    // one built from its entities alone hid the card while the device still
+    // had a warning (#527). The card then hides itself and tells HA
+    // (_syncHostHidden in the card).
+    const entitiesOnly = configuredDevices(config).length === 0 && !config.sources?.length;
+    if (config.hideNoAlerts && entitiesOnly && allIds.size > 0) {
       const perEntity = [...allIds].map(id => this._buildEntityCondition(id));
       const [only, ...more] = perEntity;
       if (only !== undefined && more.length === 0) {

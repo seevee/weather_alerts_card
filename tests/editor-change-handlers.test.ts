@@ -26,6 +26,8 @@ type EditorInternals = Omit<WeatherAlertsCardEditor, never> & {
   _excludeEventCodesChanged(ev: Event): void;
   _feedsChanged(ev: CustomEvent): void;
   _entityChanged(ev: CustomEvent): void;
+  _deviceChanged(ev: CustomEvent): void;
+  _hasNoRealAlerts(): boolean;
   _previewChanged(ev: Event): void;
   _renderSourceHint(lang: string): unknown;
 };
@@ -122,6 +124,55 @@ describe('_feedsChanged', () => {
       editor._feedsChanged(selector(value));
       expect(events[0]).not.toHaveProperty('sources');
     }
+  });
+});
+
+// #527: a source change under hideNoAlerts rebuilds the managed visibility
+// condition, which only an entity-only config gets.
+describe('visibility follows the device and feed pickers under hideNoAlerts', () => {
+  const managed = { condition: 'state', entity: 'sensor.nws_alerts', state_not: '0' };
+
+  it('adding a device removes the managed condition', () => {
+    const { editor, events } = makeEditor({ hideNoAlerts: true, visibility: [managed] });
+    editor._deviceChanged(selector([DEVICE]));
+    expect(events[0].device).toBe(DEVICE);
+    expect(events[0]).not.toHaveProperty('visibility');
+  });
+
+  it('removing the last device writes it back', () => {
+    const { editor, events } = makeEditor({ hideNoAlerts: true, device: DEVICE });
+    editor._deviceChanged(selector([]));
+    expect(events[0].visibility).toEqual([managed]);
+  });
+
+  it('adding a feed removes it, removing the feed writes it back', () => {
+    const added = makeEditor({ hideNoAlerts: true, visibility: [managed] });
+    added.editor._feedsChanged(selector([NSW_SOURCE]));
+    expect(added.events[0]).not.toHaveProperty('visibility');
+
+    const removed = makeEditor({ hideNoAlerts: true, sources: [NSW_SOURCE] });
+    removed.editor._feedsChanged(selector([]));
+    expect(removed.events[0].visibility).toEqual([managed]);
+  });
+
+  it('leaves visibility alone without hideNoAlerts', () => {
+    const user = [{ condition: 'user', users: ['u'] }];
+    const { editor, events } = makeEditor({ visibility: user });
+    editor._deviceChanged(selector([DEVICE]));
+    expect(events[0].visibility).toEqual(user);
+  });
+});
+
+describe('the sample-data nudge', () => {
+  const quiet = () => makeHass({ 'sensor.nws_alerts': { state: '0', attributes: {} } });
+
+  it('shows for an entity-only config whose sensors read zero', () => {
+    expect(makeEditor({}, quiet()).editor._hasNoRealAlerts()).toBe(true);
+  });
+
+  it('is not shown with a device or a feed, whose alerts those states do not count (#527)', () => {
+    expect(makeEditor({ device: DEVICE }, quiet()).editor._hasNoRealAlerts()).toBe(false);
+    expect(makeEditor({ sources: [NSW_SOURCE] }, quiet()).editor._hasNoRealAlerts()).toBe(false);
   });
 });
 

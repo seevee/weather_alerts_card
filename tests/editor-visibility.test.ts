@@ -74,6 +74,46 @@ describe('_syncMultiEntityVisibility', () => {
     });
   });
 
+  // #527: the condition names entities only, so with a device or a feed in
+  // the config it hid the card while the device still had a warning.
+  it.each([
+    ['a device', { device: 'dev-1' }],
+    ['extra devices', { devices: ['dev-2'] }],
+    ['a feed', { sources: ['nsw_rural_fire_service_feed'] }],
+  ])('writes no managed condition when the config also has %s', (_label, extra) => {
+    const editor = makeEditor();
+    const result = editor._syncMultiEntityVisibility(makeConfig({
+      entities: ['sensor.nws_alerts_2'],
+      hideNoAlerts: true,
+      ...extra,
+    }));
+    expect(result).toBeUndefined();
+  });
+
+  it('removes an existing managed condition once a device is in the config, keeping the user\'s own', () => {
+    const editor = makeEditor();
+    const user = { condition: 'user', users: ['u'] };
+    const result = editor._syncMultiEntityVisibility(makeConfig({
+      entities: ['sensor.nws_alerts_2'],
+      hideNoAlerts: true,
+      device: 'dev-1',
+      visibility: [
+        user,
+        { condition: 'or', conditions: [
+          { condition: 'state', entity: 'sensor.nws_alerts', state_not: '0' },
+          { condition: 'state', entity: 'sensor.nws_alerts_2', state_not: '0' },
+        ] },
+      ],
+    }));
+    expect(result).toEqual([user]);
+  });
+
+  it('treats empty devices and sources lists as entity-only', () => {
+    const editor = makeEditor();
+    const result = editor._syncMultiEntityVisibility(makeConfig({ hideNoAlerts: true, devices: [], sources: [] }));
+    expect(result).toEqual([{ condition: 'state', entity: 'sensor.nws_alerts', state_not: '0' }]);
+  });
+
   it('preserves unrelated user-authored conditions', () => {
     const editor = makeEditor();
     const userCondition = {

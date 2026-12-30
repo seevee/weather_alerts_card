@@ -288,6 +288,15 @@ export class WeatherAlertsCard extends LitElement {
   // counts as the editor: sample data must never reach a live dashboard.
   @property({ attribute: false }) public preview?: boolean;
   @property({ attribute: false }) public editMode?: boolean;
+  // Read by `hui-card` each time it hides or shows the card (in the frontend
+  // at the 2026.7 floor, as is the event _syncHostHidden fires): true keeps
+  // the element attached while hidden. Only while the card hides itself:
+  // detached, it would lose the registry, action-detail and dismissal
+  // subscriptions that tell it to come back. A card hidden by a visibility
+  // condition alone is detached as before.
+  public get connectedWhileHidden(): boolean {
+    return this.hasAttribute('hidden');
+  }
   @state() private _config!: WeatherAlertsCardConfig;
   @state() private _expandedAlerts: Map<string, boolean> = new Map();
   @state() private _forcePreview = false;
@@ -488,6 +497,7 @@ export class WeatherAlertsCard extends LitElement {
     }
     this._armClock();
     this._maybeObserveTimelineLane();
+    this._syncHostHidden();
     // The detail pop-up is reconciled after render, never during it, so
     // render() stays side-effect free:
     //   - alert churned out of the feed (or the card dropped to preview /
@@ -504,6 +514,25 @@ export class WeatherAlertsCard extends LitElement {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
     }
+  }
+
+  // Tell HA when the card hides itself (#527). `display: none` on the host
+  // leaves the card's slot in the layout (a row gap in a sections view); the
+  // `hidden` attribute plus `card-visibility-changed` is what `hui-card`
+  // listens for, the signal core's entity-filter card sends, and it removes
+  // the slot. render() decides (it sets the host's display), this reports it,
+  // from updated() so render fires nothing. Never in the editor: `hui-card`
+  // checks `hidden` before `preview`, so a card hidden there could not be
+  // clicked to edit. A wrapper without `hui-card` ignores the event and the
+  // card is hidden by its display alone, as before.
+  private _syncHostHidden(): void {
+    if (!this.isConnected) return;
+    const hide = this.style.display === 'none' && !this._inEditor;
+    if (hide === this.hasAttribute('hidden')) return;
+    this.toggleAttribute('hidden', hide);
+    this.dispatchEvent(new CustomEvent('card-visibility-changed', {
+      detail: { value: !hide }, bubbles: true, composed: true,
+    }));
   }
 
   private _maybeSubscribeRegistry(): void {
