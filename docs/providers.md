@@ -40,10 +40,23 @@ type: custom:weather-alerts-card
 entity: sensor.nws_alerts_alerts
 ```
 
-Severity and certainty both come straight from the feed. The recommended integration
-does **not** emit zone codes, so `zones` does not apply to it — use `eventCodes` to
-filter instead. Zone codes must be comma-delimited with **no spaces** when configuring
-the integration itself (`COC059,COZ039`); spaces make it silently return nothing.
+Severity and certainty both come straight from the feed. Zone codes must be
+comma-delimited with **no spaces** when configuring the integration itself
+(`COC059,COZ039`); spaces make it silently return nothing.
+
+From NWS Alerts 6.10 each alert carries its UGC codes, so `zones` works: a card on a
+sensor that covers several counties can show just one of them. NWS codes an alert by
+county (`COC059`, flood products mostly) or by forecast zone (`COZ039`, most others),
+never both, so list both forms for one place:
+
+```yaml
+type: custom:weather-alerts-card
+entity: sensor.nws_alerts_alerts
+zones: [COC059, COZ039]
+```
+
+Before 6.10 the integration sends no zone codes and `zones` hides every alert. Update
+the integration first, or filter with `eventCodes`.
 
 From NWS Alerts 6.9 each alert also shows a phase badge (New, Continued, Extended,
 Expanded, Corrected, Expiring), read from the alert's VTEC action. Products without
@@ -587,7 +600,7 @@ not set it for that source.
 
 | Provider | Route | Geometry | What the shape is | `point` | Severity | Certainty | Filters that act |
 |---|---|---|---|---|---|---|---|
-| NWS | card adapter (`nws_alerts`) | polygon or none (NWS Alerts 6.10+) | The warning's own polygon where NWS draws one (flood and storm-based warnings), carried on the sensor; zone-based alerts carry no shape | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | E (`NWSCode`), S, X. Z only if the integration emits zone codes, and it does not |
+| NWS | card adapter (`nws_alerts`) | polygon or none (NWS Alerts 6.10+) | The warning's own polygon where NWS draws one (flood and storm-based warnings), carried on the sensor; zone-based alerts carry no shape | no | Raw `Severity`; tilde when missing or unknown | Raw `Certainty` | Z (UGC, NWS Alerts 6.10+; hides everything before that), E (`NWSCode`), S, X |
 | BoM | card adapter (`bureau_of_meteorology`, `ha_bom_australia`) | none | — | no | BoM's own severity code when it names a tier (`EXT`, `SEV`; bureau_of_meteorology, ha_bom_australia 2.2.1+), no tilde. Otherwise inferred from the title, then the type; always tilde | Absent | E (BoM's type code, e.g. `WHW`), S, X. Z hides everything: BoM's new API has no zone codes |
 | MeteoAlarm | card adapter | none | — | no | Raw `awareness_level`, else `severity`; tilde only when both are absent | Raw `certainty` | S, X |
 | DWD | card adapter (`dwd_weather_warnings`) | none | — | no | Raw integer `level`; the colour-hex fallback is not marked | Absent | E (numeric DWD id), S, X |
