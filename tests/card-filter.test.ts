@@ -758,3 +758,92 @@ describe('outage signal from the API Status sibling (nws_alerts 6.9+)', () => {
     cleanup();
   });
 });
+
+// #527. A card that hides itself with `display: none` alone keeps its slot in
+// HA's layout. `hui-card` drops the slot when the element carries `hidden`
+// and fires `card-visibility-changed` (what core's entity-filter card does),
+// and reads `connectedWhileHidden` to decide whether to detach it meanwhile.
+describe('telling HA the card is hidden', () => {
+  type Signalling = CardInternals & {
+    preview?: boolean;
+    connectedWhileHidden: boolean;
+    updateComplete: Promise<void>;
+  };
+  const config: WeatherAlertsCardConfig = {
+    type: 'custom:weather-alerts-card', entity: 'sensor.nws_alerts', hideNoAlerts: true,
+  };
+
+  async function mountWithin(cfg: WeatherAlertsCardConfig, hass: HomeAssistant, preview: boolean) {
+    // The parent stands in for hui-card, which listens on the element.
+    const parent = document.createElement('div');
+    const events: boolean[] = [];
+    parent.addEventListener('card-visibility-changed', ev => events.push((ev as CustomEvent).detail.value));
+    const card = document.createElement('weather-alerts-card') as unknown as Signalling;
+    card.setConfig(cfg);
+    card.hass = hass;
+    card.preview = preview;
+    parent.appendChild(card);
+    document.body.appendChild(parent);
+    await card.updateComplete;
+    return { card, events, cleanup: () => parent.remove() };
+  }
+
+  it('sets hidden and fires the event once when it has nothing to show', async () => {
+    const { card, events, cleanup } = await mountWithin(config, makeHass([]), false);
+    expect(card.hidden).toBe(true);
+    expect(card.connectedWhileHidden).toBe(true);
+    expect(events).toEqual([false]);
+
+    // A second quiet push changes nothing, so nothing is fired.
+    card.hass = makeHass([]);
+    await card.updateComplete;
+    expect(events).toEqual([false]);
+    cleanup();
+  });
+
+  it('comes back when an alert arrives', async () => {
+    const { card, events, cleanup } = await mountWithin(config, makeHass([]), false);
+    card.hass = makeHass([nwsAlert('Tornado Warning', 'Extreme')]);
+    await card.updateComplete;
+    expect(card.hidden).toBe(false);
+    expect(card.connectedWhileHidden).toBe(false);
+    expect(events).toEqual([false, true]);
+    expect(alertTitles(card)).toEqual(['Tornado Warning']);
+    cleanup();
+  });
+
+  it('covers a card emptied by a filter, which no state condition can see', async () => {
+    const { card, events, cleanup } = await mountWithin(
+      { ...config, minSeverity: 'severe' }, makeHass([nwsAlert('Small Craft Advisory', 'Minor')]), false,
+    );
+    expect(card.hidden).toBe(true);
+    expect(events).toEqual([false]);
+    cleanup();
+  });
+
+  it('stays quiet in the editor, where a hidden card could not be clicked', async () => {
+    const { card, events, cleanup } = await mountWithin(config, makeHass([]), true);
+    expect(card.hidden).toBe(false);
+    expect(events).toEqual([]);
+
+    // Leaving edit mode hides it, entering again brings it back.
+    card.preview = false;
+    await card.updateComplete;
+    expect(card.hidden).toBe(true);
+    card.preview = true;
+    await card.updateComplete;
+    expect(card.hidden).toBe(false);
+    expect(events).toEqual([false, true]);
+    cleanup();
+  });
+
+  it('never signals without hideNoAlerts', async () => {
+    const { card, events, cleanup } = await mountWithin(
+      { type: 'custom:weather-alerts-card', entity: 'sensor.nws_alerts' }, makeHass([]), false,
+    );
+    expect(card.hidden).toBe(false);
+    expect(card.connectedWhileHidden).toBe(false);
+    expect(events).toEqual([]);
+    cleanup();
+  });
+});
